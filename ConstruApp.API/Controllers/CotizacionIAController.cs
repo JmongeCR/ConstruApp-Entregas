@@ -74,6 +74,9 @@ public sealed class CotizacionIAController : ControllerBase
             return Conflict(new { message = "El proyecto o la cotización ya no admite una propuesta." });
         var perfil = await db.PerfilesConstructor.SingleOrDefaultAsync(c => c.UsuarioId == usuarioId, ct);
         if (perfil is null) return Forbid();
+        var maximoTexto = (await _uow.Configuraciones.FindAsync(c => c.Clave == "proyectos.max_propuestas")).FirstOrDefault()?.Valor;
+        if (int.TryParse(maximoTexto, out var maximo) && await _uow.Propuestas.CountAsync(p => p.ProyectoId == proyecto.Id) >= maximo)
+            return Conflict(new { message = "El proyecto alcanzó el máximo de propuestas configurado." });
         cotizacion.Propuesta = new Propuesta { ProyectoId = proyecto.Id, ConstructorId = perfil.Id,
             MontoTotal = req.MontoTotal, PlazoEstimadoDias = req.PlazoEstimadoDias,
             Descripcion = req.Descripcion.Trim(), Estado = EstadoPropuesta.Enviada };

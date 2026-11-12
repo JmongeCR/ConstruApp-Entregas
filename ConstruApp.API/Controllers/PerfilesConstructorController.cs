@@ -30,7 +30,9 @@ public class PerfilesConstructorController : ControllerBase
             (string.IsNullOrEmpty(nombre) || p.NombreEmpresa.Contains(nombre)) &&
             (string.IsNullOrEmpty(zona)   || (p.ZonasCobertura ?? "").Contains(zona)));
 
-        return Ok(perfiles.OrderByDescending(p => p.CalificacionPromedio).Select(MapDto));
+        var dtos = new List<object>();
+        foreach (var perfil in perfiles.OrderByDescending(p => p.CalificacionPromedio)) dtos.Add(await MapDto(perfil));
+        return Ok(dtos);
     }
 
     // GET api/perfiles/constructor/mio
@@ -40,7 +42,7 @@ public class PerfilesConstructorController : ControllerBase
         var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
         var perfil = (await _uow.PerfilesConstructor.FindAsync(p => p.UsuarioId == userId)).FirstOrDefault();
         if (perfil is null) return NotFound(new { message = "No tenés perfil de empresa." });
-        return Ok(MapDto(perfil));
+        return Ok(await MapDto(perfil));
     }
 
     // GET api/perfiles/constructor/{id}
@@ -50,7 +52,7 @@ public class PerfilesConstructorController : ControllerBase
     {
         var perfil = await _uow.PerfilesConstructor.GetByIdAsync(id);
         if (perfil is null) return NotFound();
-        return Ok(MapDto(perfil));
+        return Ok(await MapDto(perfil));
     }
 
     // POST api/perfiles/constructor
@@ -97,7 +99,7 @@ public class PerfilesConstructorController : ControllerBase
             perfil.Id.ToString(), $"Empresa: {perfil.NombreEmpresa}",
             HttpContext.Connection.RemoteIpAddress?.ToString());
 
-        return CreatedAtAction(nameof(GetMio), MapDto(perfil));
+        return CreatedAtAction(nameof(GetMio), await MapDto(perfil));
     }
 
     // PUT api/perfiles/constructor/{id}
@@ -135,12 +137,19 @@ public class PerfilesConstructorController : ControllerBase
         await _uow.PerfilesConstructor.UpdateAsync(perfil);
         await _uow.SaveChangesAsync();
 
-        return Ok(MapDto(perfil));
+        return Ok(await MapDto(perfil));
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────
-    private static object MapDto(PerfilConstructor p) => new
+    private async Task<object> MapDto(PerfilConstructor p)
     {
+        var preferencias = await _uow.PreferenciasUsuarios.GetByIdAsync(p.UsuarioId);
+        var propio = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actual) && actual == p.UsuarioId;
+        var ocultar = preferencias?.OcultarDatosPersonales == true && !propio && !User.IsInRole("Admin");
+        var portafolio = await _uow.PortafolioItems.FindAsync(i => i.ConstructorId == p.Id && i.EstadoRevision == "Aprobado");
+        var resenas = (await _uow.Calificaciones.FindAsync(c => c.EvaluadoId == p.UsuarioId && !c.EsEvaluacionCliente)).ToArray();
+        return new
+        {
         p.Id,
         p.UsuarioId,
         p.NombreEmpresa,
@@ -148,15 +157,18 @@ public class PerfilesConstructorController : ControllerBase
         p.Especialidades,
         p.ZonasCobertura,
         p.AniosExperiencia,
-        p.CedulaJuridica,
-        p.Telefono,
-        p.EmailContacto,
-        p.SitioWeb,
-        p.Instagram,
+        CedulaJuridica = ocultar ? null : p.CedulaJuridica,
+        Telefono = ocultar ? null : p.Telefono,
+        EmailContacto = ocultar ? null : p.EmailContacto,
+        SitioWeb = ocultar ? null : p.SitioWeb,
+        Instagram = ocultar ? null : p.Instagram,
         p.Verificado,
-        p.CalificacionPromedio,
+        CalificacionPromedio = resenas.Length == 0 ? 0m : resenas.Average(c => (decimal)c.Puntuacion),
+        PortafolioItems = portafolio.Select(i => new { i.Id, i.ImagenUrl, i.Titulo, i.Descripcion, verificado = true }),
+        Calificaciones = resenas.Select(c => new { c.Id, c.Puntuacion, c.Comentario, c.RespuestaComentario, c.Fecha }),
         p.TotalProyectos,
     };
+    }
 }
 
 public record PerfilConstructorRequest(

@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ConstruApp.Infrastructure.Data;
 
-public class AppDbContext : IdentityDbContext<Usuario, IdentityRole<int>, int>
+public partial class AppDbContext : IdentityDbContext<Usuario, IdentityRole<int>, int>
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
@@ -56,6 +56,7 @@ public class AppDbContext : IdentityDbContext<Usuario, IdentityRole<int>, int>
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        ConfigurarSprint4(builder);
 
         builder.Entity<EntrevistaIa>(e =>
         {

@@ -330,6 +330,7 @@ export default function PerfilConstructorPublico() {
                     {cal.comentario && (
                       <Typography fontSize={13} color="text.secondary" lineHeight={1.6}>{cal.comentario}</Typography>
                     )}
+                    {cal.respuestaComentario && <Alert severity="info" sx={{ mt: 1 }}>Respuesta del proveedor: {cal.respuestaComentario}</Alert>}
                     {cal.nombreCliente && (
                       <Typography fontSize={11.5} color="text.disabled" mt={0.5}>— {cal.nombreCliente}</Typography>
                     )}

@@ -93,6 +93,11 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddScoped<IPermisosService,  PermisosService>();
 builder.Services.AddScoped<IAuditoriaService, AuditoriaService>();
 builder.Services.AddScoped<AccesoProyectoService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<Sprint4Service>();
+builder.Services.AddSingleton<IProveedorCustodia, CustodiaPendienteOnvo>();
+builder.Services.AddScoped<ConstruApp.API.Controllers.Sprint4ExceptionFilter>();
+builder.Services.AddHostedService<Sprint4Worker>();
 builder.Services.AddHttpClient();
 builder.Services.AddHttpClient<ValidacionProyectoIa>(client => client.Timeout = TimeSpan.FromSeconds(45));
 builder.Services.AddOptions<RangosPreciosOptions>()
@@ -182,6 +187,7 @@ try
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
     await DatabaseSeeder.SeedAsync(scope.ServiceProvider);
+    await scope.ServiceProvider.GetRequiredService<Sprint4Service>().Inicializar();
 }
 catch (Exception ex)
 {

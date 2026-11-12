@@ -30,7 +30,7 @@
   -->
   <Target Name="BuildFrontend" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
     <Message Text="▶ Instalando dependencias del frontend..." Importance="high" />
-    <Exec Command="npm ci --prefer-offline" WorkingDirectory="$(MSBuildProjectDirectory)/../ConstruApp.Web" />
+    <Exec Command="npm ci --prefer-offline --no-audit --no-fund" WorkingDirectory="$(MSBuildProjectDirectory)/../ConstruApp.Web" />
     <Message Text="▶ Compilando frontend React (producción)..." Importance="high" />
     <Exec Command="npm run build" WorkingDirectory="$(MSBuildProjectDirectory)/../ConstruApp.Web" />
     <Message Text="▶ Copiando dist/ → wwwroot/..." Importance="high" />

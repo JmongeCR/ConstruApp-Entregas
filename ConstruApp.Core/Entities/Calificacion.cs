@@ -1,8 +1,11 @@
 namespace ConstruApp.Core.Entities;
 
-public class Calificacion
+public class Calificacion : IVersionada
 {
+    public Guid Version { get; set; } = Guid.NewGuid();
     public int  Id          { get; set; }
+    public bool EsEvaluacionCliente { get; set; }
+    public DateTime? EditadaUtc { get; set; }
     public int  ProyectoId  { get; set; }
     public int? PropuestaId { get; set; }
     public int  EvaluadorId { get; set; }

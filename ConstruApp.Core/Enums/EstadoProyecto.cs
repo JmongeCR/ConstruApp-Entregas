@@ -7,5 +7,6 @@ public enum EstadoProyecto
     EnPropuestas,
     EnCurso,
     Completado,
-    Cancelado
+    Cancelado,
+    Entregado
 }

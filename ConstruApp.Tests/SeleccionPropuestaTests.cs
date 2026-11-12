@@ -93,50 +93,33 @@ public sealed class SeleccionPropuestaTests
     }
 
     [Fact]
-    public async Task OnlyAssignedConstructorCanFinalizeAcceptedProposalAndProject()
+    public async Task LegacyFinalizeCannotBypassClientReview()
     {
         using var db = CrearDatos();
+        Assert.IsType<OkObjectResult>(await Seleccion(db).Seleccionar(1, new(10)));
         var controller = new EstadoPropuestaController(new UnitOfWork(db)) { ControllerContext = Contexto(21, "Constructor") };
         Assert.IsType<ConflictObjectResult>(await controller.Finalizar(10));
-        Assert.IsType<OkObjectResult>(await Seleccion(db).Seleccionar(1, new(10)));
-        Assert.IsType<ConflictObjectResult>(await controller.Finalizar(11));
-        controller.ControllerContext = Contexto(99, "Constructor");
-        Assert.IsType<ForbidResult>(await controller.Finalizar(10));
-        controller.ControllerContext = Contexto(21, "Constructor");
-        Assert.IsType<NoContentResult>(await controller.Finalizar(10));
         db.ChangeTracker.Clear();
-        Assert.Equal(EstadoPropuesta.Finalizada, (await db.Propuestas.FindAsync(10))!.Estado);
-        Assert.Equal(EstadoProyecto.Completado, (await db.Proyectos.FindAsync(1))!.Estado);
-        Assert.IsType<NoContentResult>(await controller.Finalizar(10));
-        Assert.Equal(1, await db.AuditoriaLogs.CountAsync(a => a.Accion == "FinalizarObra"));
+        Assert.Equal(EstadoPropuesta.Aceptada, (await db.Propuestas.FindAsync(10))!.Estado);
+        Assert.Equal(EstadoProyecto.EnCurso, (await db.Proyectos.FindAsync(1))!.Estado);
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task AdminCompletionFinalizesAcceptedProposalWhenPresent(bool tienePropuestaAceptada)
+    public async Task AdminCannotBypassClientAcceptance(bool tienePropuestaAceptada)
     {
         using var db = CrearDatos();
         if (tienePropuestaAceptada)
             Assert.IsType<OkObjectResult>(await Seleccion(db).Seleccionar(1, new(10)));
-        else
-        {
-            (await db.Proyectos.FindAsync(1))!.Estado = EstadoProyecto.EnCurso;
-            await db.SaveChangesAsync();
-        }
-
-        var fechaRespuesta = (await db.Propuestas.FindAsync(10))!.FechaRespuesta;
+        else { (await db.Proyectos.FindAsync(1))!.Estado = EstadoProyecto.EnCurso; await db.SaveChangesAsync(); }
         db.ChangeTracker.Clear();
         var controller = new ProyectosController(new UnitOfWork(db), new AuditoriaService(db),
             Options.Create(new CotizacionRequisitosOptions())) { ControllerContext = Contexto(99, "Admin") };
-
-        Assert.IsType<OkObjectResult>(await controller.CambiarEstado(1, new("Completado")));
-        db.ChangeTracker.Clear();
-        Assert.Equal(EstadoProyecto.Completado, (await db.Proyectos.FindAsync(1))!.Estado);
-        var propuesta = (await db.Propuestas.FindAsync(10))!;
-        Assert.Equal(tienePropuestaAceptada ? EstadoPropuesta.Finalizada : EstadoPropuesta.Enviada, propuesta.Estado);
-        Assert.Equal(fechaRespuesta, propuesta.FechaRespuesta);
-        Assert.Equal(EstadoPropuesta.Enviada, (await db.Propuestas.FindAsync(11))!.Estado);
+        Assert.IsType<BadRequestObjectResult>(await controller.CambiarEstado(1, new("Completado")));
+        Assert.Equal(EstadoProyecto.EnCurso, (await db.Proyectos.FindAsync(1))!.Estado);
+        Assert.Equal(tienePropuestaAceptada ? EstadoPropuesta.Aceptada : EstadoPropuesta.Enviada,
+            (await db.Propuestas.FindAsync(10))!.Estado);
     }
 
     private static SeleccionPropuestaController Seleccion(AppDbContext db, int usuario = 7) =>

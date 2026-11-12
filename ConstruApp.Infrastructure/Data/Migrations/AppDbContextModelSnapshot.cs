@@ -221,6 +221,12 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<DateTime?>("EditadaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("EsEvaluacionCliente")
+                        .HasColumnType("bit");
+
                     b.Property<int>("EvaluadoId")
                         .HasColumnType("int");
 
@@ -240,8 +246,13 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("RespuestaComentario")
+                        .IsConcurrencyToken()
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
 
@@ -251,7 +262,8 @@ namespace ConstruApp.Infrastructure.Data.Migrations
 
                     b.HasIndex("PropuestaId");
 
-                    b.HasIndex("ProyectoId");
+                    b.HasIndex("ProyectoId", "EvaluadorId", "EvaluadoId")
+                        .IsUnique();
 
                     b.ToTable("Calificaciones");
                 });
@@ -266,6 +278,9 @@ namespace ConstruApp.Infrastructure.Data.Migrations
 
                     b.Property<bool>("Aceptado")
                         .HasColumnType("bit");
+
+                    b.Property<string>("DocumentoTexto")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime?>("FechaAceptacion")
                         .HasColumnType("datetime2");
@@ -291,6 +306,50 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("CartasAceptacion");
+                });
+
+            modelBuilder.Entity("ConstruApp.Core.Entities.CategoriaObra", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NombreNormalizado")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("TipoAnterior")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NombreNormalizado")
+                        .IsUnique();
+
+                    b.HasIndex("TipoAnterior")
+                        .IsUnique()
+                        .HasFilter("[TipoAnterior] IS NOT NULL");
+
+                    b.ToTable("CategoriasObra");
                 });
 
             modelBuilder.Entity("ConstruApp.Core.Entities.ConfiguracionGlobal", b =>
@@ -329,6 +388,13 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<string>("ValorOriginal")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Clave")
@@ -337,6 +403,46 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                     b.HasIndex("ModificadoPorId");
 
                     b.ToTable("Configuraciones");
+                });
+
+            modelBuilder.Entity("ConstruApp.Core.Entities.ContenidoInformativo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("HistorialJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.ToTable("ContenidosInformativos");
                 });
 
             modelBuilder.Entity("ConstruApp.Core.Entities.CotizacionIA", b =>
@@ -420,6 +526,70 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                     b.HasIndex("ProyectoId", "GeneracionId");
 
                     b.ToTable("CotizacionesIA");
+                });
+
+            modelBuilder.Entity("ConstruApp.Core.Entities.CustodiaPago", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("AvisadoUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ClienteId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("ComisionPorcentaje")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<int>("ConstructorUsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("LiberadoUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Moneda")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("ProyectoId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("RecibidoUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Referencia")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("Simulado")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProyectoId");
+
+                    b.HasIndex("Referencia")
+                        .IsUnique();
+
+                    b.ToTable("CustodiasPago");
                 });
 
             modelBuilder.Entity("ConstruApp.Core.Entities.EmailLog", b =>
@@ -549,6 +719,21 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                     b.HasIndex("ClienteId", "ActualizadaUtc");
 
                     b.ToTable("EntrevistasIa");
+                });
+
+            modelBuilder.Entity("ConstruApp.Core.Entities.EspecialidadCategoria", b =>
+                {
+                    b.Property<int>("PerfilConstructorId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CategoriaObraId")
+                        .HasColumnType("int");
+
+                    b.HasKey("PerfilConstructorId", "CategoriaObraId");
+
+                    b.HasIndex("CategoriaObraId");
+
+                    b.ToTable("EspecialidadesCategoria");
                 });
 
             modelBuilder.Entity("ConstruApp.Core.Entities.Factura", b =>
@@ -1107,6 +1292,36 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                     b.ToTable("MiembrosEquipo");
                 });
 
+            modelBuilder.Entity("ConstruApp.Core.Entities.MovimientoCustodia", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("CustodiaId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustodiaId", "Accion")
+                        .IsUnique();
+
+                    b.ToTable("MovimientosCustodia");
+                });
+
             modelBuilder.Entity("ConstruApp.Core.Entities.Notificacion", b =>
                 {
                     b.Property<int>("Id")
@@ -1432,18 +1647,39 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<string>("EstadoRevision")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime>("Fecha")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("HistorialJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ImagenUrl")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("MotivoRevision")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("RevisadoUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("RevisorId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Titulo")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
 
@@ -1491,6 +1727,27 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                     b.HasIndex("ProveedorId");
 
                     b.ToTable("PreciosMaterial");
+                });
+
+            modelBuilder.Entity("ConstruApp.Core.Entities.PreferenciasUsuario", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NotificacionesJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("OcultarDatosPersonales")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PreferenciasUsuarios");
                 });
 
             modelBuilder.Entity("ConstruApp.Core.Entities.PresupuestoPartida", b =>
@@ -1643,12 +1900,18 @@ namespace ConstruApp.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("AprobadoUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<decimal?>("AreaM2")
                         .HasColumnType("decimal(10,2)");
 
                     b.Property<string>("Canton")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("CategoriaObraId")
+                        .HasColumnType("int");
 
                     b.Property<int>("ClienteId")
                         .HasColumnType("int");
@@ -1661,6 +1924,9 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                     b.Property<string>("Distrito")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("EntregadoUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("Estado")
                         .IsConcurrencyToken()
@@ -1703,7 +1969,13 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("CategoriaObraId");
 
                     b.HasIndex("ClienteId");
 
@@ -1712,6 +1984,109 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                     b.HasIndex("PropiedadId");
 
                     b.ToTable("Proyectos");
+                });
+
+            modelBuilder.Entity("ConstruApp.Core.Entities.Reclamo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AccionTomada")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("AutorId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ContraparteId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreadoUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Evidencia")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("HistorialJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ProyectoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Resolucion")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ResueltoUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("VenceUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AutorId");
+
+                    b.HasIndex("ContraparteId");
+
+                    b.HasIndex("ProyectoId");
+
+                    b.HasIndex("Estado", "VenceUtc");
+
+                    b.ToTable("Reclamos");
+                });
+
+            modelBuilder.Entity("ConstruApp.Core.Entities.RevisionEntrega", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Comentario")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ProyectoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProyectoId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("RevisionesEntrega");
                 });
 
             modelBuilder.Entity("ConstruApp.Core.Entities.RolPermiso", b =>
@@ -2226,6 +2601,15 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                     b.Navigation("Proyecto");
                 });
 
+            modelBuilder.Entity("ConstruApp.Core.Entities.CustodiaPago", b =>
+                {
+                    b.HasOne("ConstruApp.Core.Entities.Proyecto", null)
+                        .WithMany()
+                        .HasForeignKey("ProyectoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ConstruApp.Core.Entities.EmailLog", b =>
                 {
                     b.HasOne("ConstruApp.Core.Entities.Usuario", "Usuario")
@@ -2261,6 +2645,21 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Proyecto");
+                });
+
+            modelBuilder.Entity("ConstruApp.Core.Entities.EspecialidadCategoria", b =>
+                {
+                    b.HasOne("ConstruApp.Core.Entities.CategoriaObra", null)
+                        .WithMany()
+                        .HasForeignKey("CategoriaObraId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ConstruApp.Core.Entities.PerfilConstructor", null)
+                        .WithMany()
+                        .HasForeignKey("PerfilConstructorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ConstruApp.Core.Entities.Factura", b =>
@@ -2469,6 +2868,15 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("ConstruApp.Core.Entities.MovimientoCustodia", b =>
+                {
+                    b.HasOne("ConstruApp.Core.Entities.CustodiaPago", null)
+                        .WithMany()
+                        .HasForeignKey("CustodiaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ConstruApp.Core.Entities.Notificacion", b =>
                 {
                     b.HasOne("ConstruApp.Core.Entities.Proyecto", "Proyecto")
@@ -2575,6 +2983,15 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                     b.Navigation("Proveedor");
                 });
 
+            modelBuilder.Entity("ConstruApp.Core.Entities.PreferenciasUsuario", b =>
+                {
+                    b.HasOne("ConstruApp.Core.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ConstruApp.Core.Entities.PresupuestoPartida", b =>
                 {
                     b.HasOne("ConstruApp.Core.Entities.Proyecto", "Proyecto")
@@ -2618,6 +3035,11 @@ namespace ConstruApp.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("ConstruApp.Core.Entities.Proyecto", b =>
                 {
+                    b.HasOne("ConstruApp.Core.Entities.CategoriaObra", null)
+                        .WithMany()
+                        .HasForeignKey("CategoriaObraId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ConstruApp.Core.Entities.Usuario", "Cliente")
                         .WithMany("Proyectos")
                         .HasForeignKey("ClienteId")
@@ -2632,6 +3054,42 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                     b.Navigation("Cliente");
 
                     b.Navigation("Propiedad");
+                });
+
+            modelBuilder.Entity("ConstruApp.Core.Entities.Reclamo", b =>
+                {
+                    b.HasOne("ConstruApp.Core.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("AutorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ConstruApp.Core.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("ContraparteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ConstruApp.Core.Entities.Proyecto", null)
+                        .WithMany()
+                        .HasForeignKey("ProyectoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ConstruApp.Core.Entities.RevisionEntrega", b =>
+                {
+                    b.HasOne("ConstruApp.Core.Entities.Proyecto", null)
+                        .WithMany()
+                        .HasForeignKey("ProyectoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ConstruApp.Core.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ConstruApp.Core.Entities.TareaFase", b =>

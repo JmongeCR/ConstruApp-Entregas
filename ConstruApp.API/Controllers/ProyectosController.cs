@@ -123,6 +123,8 @@ public class ProyectosController : ControllerBase
     {
         var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
+        if (!await CategoriaValida(req.CategoriaObraId, req.TipoProyecto))
+            return BadRequest(new { message = "La categoría seleccionada no está disponible." });
         var validacion = ValidarInformacionGeneral(req, out var tipo);
         if (validacion is not null) return validacion;
 
@@ -133,6 +135,7 @@ public class ProyectosController : ControllerBase
         var proyecto = new Proyecto
         {
             ClienteId        = userId,
+            CategoriaObraId = req.CategoriaObraId,
             PropiedadId      = propiedad?.Id,
             Titulo           = req.Titulo.Trim(),
             Descripcion      = req.Descripcion.Trim(),
@@ -163,6 +166,8 @@ public class ProyectosController : ControllerBase
         if (proyecto is null)  return NotFound();
         if (proyecto.ClienteId != userId) return Forbid();
 
+        if (!await CategoriaValida(req.CategoriaObraId, req.TipoProyecto))
+            return BadRequest(new { message = "La categoría seleccionada no está disponible." });
         var validacion = ValidarInformacionGeneral(req, out var tipo);
         if (validacion is not null) return validacion;
 
@@ -181,6 +186,7 @@ public class ProyectosController : ControllerBase
         proyecto.Titulo        = req.Titulo.Trim();
         proyecto.Descripcion   = req.Descripcion.Trim();
         proyecto.TipoProyecto  = tipo;
+        if (req.CategoriaObraId.HasValue) proyecto.CategoriaObraId = req.CategoriaObraId;
         proyecto.PropiedadId   = propiedad?.Id;
         proyecto.Canton        = propiedad?.Canton ?? req.Canton;
         proyecto.Provincia     = propiedad?.Provincia ?? req.Provincia;
@@ -231,6 +237,8 @@ public class ProyectosController : ControllerBase
                 message = $"Transición no permitida: {proyecto.Estado} → {nuevoEstado} para rol {rol}."
             });
 
+        if (nuevoEstado == EstadoProyecto.Completado)
+            return BadRequest(new { message = "La aprobación del cliente debe realizarse desde la revisión de la entrega." });
         var estadoAnterior = proyecto.Estado.ToString();
         if (nuevoEstado == EstadoProyecto.Completado)
         {
@@ -284,6 +292,10 @@ public class ProyectosController : ControllerBase
         p.Id,
         p.ClienteId,
         p.PropiedadId,
+        p.CategoriaObraId,
+        p.Version,
+        p.EntregadoUtc,
+        p.AprobadoUtc,
         p.Titulo,
         p.Descripcion,
         TipoProyecto   = p.TipoProyecto?.ToString(),
@@ -369,6 +381,8 @@ public class ProyectosController : ControllerBase
         if (req.PresupuestoMax is <= 0 or > 9999999999999999.99m) errores["presupuestoMax"] = "El presupuesto está fuera del rango permitido.";
         if (req.FechaInicio.HasValue && req.FechaFin.HasValue && req.FechaFin < req.FechaInicio)
             errores["fechaFin"] = "La fecha de finalización no puede ser anterior a la fecha de inicio.";
+        if (!await CategoriaValida(req.CategoriaObraId, req.TipoProyecto))
+            errores["categoriaObraId"] = "La categoría seleccionada no está disponible.";
         return (errores, tipo, propiedad);
     }
 
@@ -378,6 +392,8 @@ public class ProyectosController : ControllerBase
         proyecto.Titulo = req.Titulo?.Trim() ?? "";
         proyecto.Descripcion = req.Descripcion?.Trim() ?? "";
         proyecto.TipoProyecto = tipo;
+        if (req.CategoriaObraId.HasValue) proyecto.CategoriaObraId = req.CategoriaObraId;
+        if (req.CategoriaObraId.HasValue) proyecto.CategoriaObraId = req.CategoriaObraId;
         proyecto.PropiedadId = propiedad?.Id;
         proyecto.Provincia = propiedad?.Provincia;
         proyecto.Canton = propiedad?.Canton;
@@ -390,6 +406,18 @@ public class ProyectosController : ControllerBase
 
     private Task AuditarBorrador(Proyecto proyecto, string accion) => _auditoria.RegistrarAsync(
         proyecto.ClienteId, User.FindFirstValue("nombre") ?? "", accion, "Proyectos", proyecto.Id.ToString());
+
+    private async Task<bool> CategoriaValida(int? categoriaId, string? tipo)
+    {
+        if (categoriaId.HasValue)
+        {
+            var categoria = await _uow.CategoriasObra.GetByIdAsync(categoriaId.Value);
+            return categoria?.Activa == true && (categoria.TipoAnterior ?? "Otro") == tipo;
+        }
+        if (string.IsNullOrWhiteSpace(tipo)) return true;
+        var catalogadas = await _uow.CategoriasObra.FindAsync(c => c.TipoAnterior == tipo);
+        return !catalogadas.Any() || catalogadas.Any(c => c.Activa);
+    }
 
     private async Task<Propiedad?> GetPropiedadDelCliente(int? propiedadId, int clienteId)
     {
@@ -455,7 +483,8 @@ public record ProyectoRequest(
     decimal?  AreaM2,
     DateTime? FechaInicio,
     DateTime? FechaFin,
-    int?      PropiedadId
+    int?      PropiedadId,
+    int? CategoriaObraId = null
 );
 
 public record CambiarEstadoRequest(string Estado);
@@ -463,4 +492,4 @@ public record CambiarEstadoRequest(string Estado);
 public record ProyectoBorradorRequest(
     string? Titulo = null, string? Descripcion = null, string? TipoProyecto = null,
     int? PropiedadId = null, decimal? AreaM2 = null, decimal? PresupuestoMax = null,
-    DateTime? FechaInicio = null, DateTime? FechaFin = null);
+    DateTime? FechaInicio = null, DateTime? FechaFin = null, int? CategoriaObraId = null);

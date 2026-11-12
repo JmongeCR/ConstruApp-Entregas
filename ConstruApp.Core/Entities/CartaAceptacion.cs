@@ -3,6 +3,7 @@ namespace ConstruApp.Core.Entities;
 public class CartaAceptacion
 {
     public int    Id                    { get; set; }
+    public string? DocumentoTexto { get; set; }
     public int    ProyectoId            { get; set; }
     public int    PropuestaId           { get; set; }
     public string? ObservacionesCliente { get; set; }

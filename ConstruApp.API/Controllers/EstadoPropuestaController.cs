@@ -51,9 +51,7 @@ public sealed class EstadoPropuestaController(IUnitOfWork uow) : ControllerBase
         if (propuesta.Estado != EstadoPropuesta.Aceptada || proyecto.Estado != EstadoProyecto.EnCurso)
             return Conflict(new { message = "Solo podés finalizar una obra en curso con una propuesta aceptada." });
 
-        propuesta.Estado = EstadoPropuesta.Finalizada;
-        proyecto.Estado = EstadoProyecto.Completado;
-        return await Guardar(usuarioId, propuesta, "FinalizarObra");
+        return Conflict(new { message = "Entregá la obra desde Centro de proyectos. El cliente debe revisarla antes del cierre." });
     }
 
     private async Task<IActionResult> Guardar(int usuarioId, Propuesta propuesta, string accion)

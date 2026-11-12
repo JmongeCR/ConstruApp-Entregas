@@ -1,8 +1,10 @@
 namespace ConstruApp.Core.Entities;
 
 /// <summary>Configuración global de la plataforma (clave-valor).</summary>
-public class ConfiguracionGlobal
+public class ConfiguracionGlobal : IVersionada
 {
+    public Guid Version { get; set; } = Guid.NewGuid();
+    public string? ValorOriginal { get; set; }
     public int     Id           { get; set; }
     public string  Clave        { get; set; } = string.Empty;  // único, ej: "app.nombre"
     public string  Valor        { get; set; } = string.Empty;

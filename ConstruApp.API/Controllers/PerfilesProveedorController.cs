@@ -25,7 +25,9 @@ public class PerfilesProveedorController : ControllerBase
                                              (p.Canton   ?? "").Contains(zona)) &&
             (string.IsNullOrEmpty(nombre) || p.NombreComercial.Contains(nombre)));
 
-        return Ok(perfiles.Select(p => MapDto(p)));
+        var dtos = new List<object>();
+        foreach (var perfil in perfiles) dtos.Add(await MapDto(perfil));
+        return Ok(dtos);
     }
 
     // GET api/perfiles/proveedor/mio
@@ -35,7 +37,7 @@ public class PerfilesProveedorController : ControllerBase
         var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
         var perfil = (await _uow.PerfilesProveedor.FindAsync(p => p.UsuarioId == userId)).FirstOrDefault();
         if (perfil is null) return NotFound(new { message = "No tenés perfil de proveedor." });
-        return Ok(MapDto(perfil));
+        return Ok(await MapDto(perfil));
     }
 
     // GET api/perfiles/proveedor/{id}
@@ -45,7 +47,7 @@ public class PerfilesProveedorController : ControllerBase
     {
         var perfil = await _uow.PerfilesProveedor.GetByIdAsync(id);
         if (perfil is null) return NotFound();
-        return Ok(MapDto(perfil));
+        return Ok(await MapDto(perfil));
     }
 
     // POST api/perfiles/proveedor
@@ -72,7 +74,7 @@ public class PerfilesProveedorController : ControllerBase
         await _uow.PerfilesProveedor.AddAsync(perfil);
         await _uow.SaveChangesAsync();
 
-        return CreatedAtAction(nameof(GetMio), MapDto(perfil));
+        return CreatedAtAction(nameof(GetMio), await MapDto(perfil));
     }
 
     // PUT api/perfiles/proveedor/{id}
@@ -96,24 +98,30 @@ public class PerfilesProveedorController : ControllerBase
         await _uow.PerfilesProveedor.UpdateAsync(perfil);
         await _uow.SaveChangesAsync();
 
-        return Ok(MapDto(perfil));
+        return Ok(await MapDto(perfil));
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────
-    private static object MapDto(PerfilProveedor p) => new
+    private async Task<object> MapDto(PerfilProveedor p)
     {
+        var preferencias = await _uow.PreferenciasUsuarios.GetByIdAsync(p.UsuarioId);
+        var propio = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actual) && actual == p.UsuarioId;
+        var ocultar = preferencias?.OcultarDatosPersonales == true && !propio && !User.IsInRole("Admin");
+        return new
+        {
         p.Id,
         p.UsuarioId,
         p.NombreComercial,
         p.Descripcion,
-        p.Direccion,
+        Direccion = ocultar ? null : p.Direccion,
         p.Canton,
         p.Provincia,
-        p.TelefonoNegocio,
-        p.SitioWeb,
+        TelefonoNegocio = ocultar ? null : p.TelefonoNegocio,
+        SitioWeb = ocultar ? null : p.SitioWeb,
         p.HorarioAtencion,
         p.Verificado,
     };
+    }
 }
 
 public record PerfilProveedorRequest(

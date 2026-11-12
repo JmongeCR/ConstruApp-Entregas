@@ -11,7 +11,7 @@ import DeleteOutlineIcon     from '@mui/icons-material/DeleteOutlined';
 import OpenInNewIcon         from '@mui/icons-material/OpenInNew';
 import SettingsIcon          from '@mui/icons-material/Settings';
 import { useNotificaciones } from '../../context/NotificacionesContext';
-import { notificacionesApi } from '../../api/endpoints';
+
 
 // ── mismos mapeos del panel ──────────────────────────────────────────────────
 const TIPOS = {
@@ -70,7 +70,7 @@ const CATEGORIAS = ['Todas', 'Propuestas', 'Proyectos', 'Cronograma', 'Avances',
 
 export default function Notificaciones() {
   const navigate = useNavigate();
-  const { notificaciones, noLeidas, cargando, marcarLeida, marcarTodas, eliminar, limpiarLeidas, cargarNotificaciones } = useNotificaciones();
+  const { notificaciones, noLeidas, cargando, error, marcarLeida, marcarTodas, eliminar, limpiarLeidas, cargarNotificaciones } = useNotificaciones();
 
   const [tab,     setTab]     = useState(0); // 0=Todas, 1=No leídas, 2=Leídas
   const [catFilt, setCatFilt] = useState('Todas');
@@ -163,6 +163,8 @@ export default function Notificaciones() {
         </Box>
       </Box>
 
+      {error && <Alert severity="error" action={<Button onClick={cargarNotificaciones}>Reintentar</Button>}>{error}</Alert>}
+      <Typography variant="caption" color="text.secondary">Se muestran los últimos 100 avisos. El contador incluye todos los avisos sin leer.</Typography>
       {/* Lista */}
       {cargando && (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
@@ -170,7 +172,7 @@ export default function Notificaciones() {
         </Box>
       )}
 
-      {!cargando && grupos.length === 0 && (
+      {!cargando && !error && grupos.length === 0 && (
         <Box sx={{ textAlign: 'center', py: 8, bgcolor: 'white', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
           <Box sx={{
             width: 56, height: 56, borderRadius: '14px', bgcolor: '#F1F5F9',

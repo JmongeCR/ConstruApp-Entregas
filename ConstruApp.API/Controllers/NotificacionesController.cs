@@ -22,6 +22,13 @@ public sealed class NotificacionesController(IUnitOfWork uow) : ControllerBase
             .Select(n => new { n.Id, n.Tipo, n.Titulo, n.Mensaje, n.UrlDestino, n.Leida, n.FechaCreacion, n.ProyectoId }));
     }
 
+    [HttpGet("contador")]
+    public async Task<IActionResult> Contador()
+    {
+        if (!UsuarioActual(out var usuarioId)) return Forbid();
+        return Ok(new { noLeidas = await uow.Notificaciones.CountAsync(n => n.UsuarioId == usuarioId && !n.Leida) });
+    }
+
     [HttpPut("{id:int}/leer")]
     public async Task<IActionResult> MarcarLeida(int id)
     {
@@ -39,8 +46,8 @@ public sealed class NotificacionesController(IUnitOfWork uow) : ControllerBase
         if (!UsuarioActual(out var usuarioId)) return Forbid();
         foreach (var notificacion in await uow.Notificaciones.FindAsync(n => n.UsuarioId == usuarioId && !n.Leida))
         {
-            notificacion.Leida = true;
-            await uow.Notificaciones.UpdateAsync(notificacion);
+            var actual = await uow.Notificaciones.GetByIdAsync(notificacion.Id);
+            if (actual?.UsuarioId == usuarioId) actual.Leida = true;
         }
         await uow.SaveChangesAsync();
         return NoContent();
@@ -62,7 +69,10 @@ public sealed class NotificacionesController(IUnitOfWork uow) : ControllerBase
     {
         if (!UsuarioActual(out var usuarioId)) return Forbid();
         foreach (var notificacion in await uow.Notificaciones.FindAsync(n => n.UsuarioId == usuarioId && n.Leida))
-            await uow.Notificaciones.DeleteAsync(notificacion);
+        {
+            var actual = await uow.Notificaciones.GetByIdAsync(notificacion.Id);
+            if (actual?.UsuarioId == usuarioId) await uow.Notificaciones.DeleteAsync(actual);
+        }
         await uow.SaveChangesAsync();
         return NoContent();
     }

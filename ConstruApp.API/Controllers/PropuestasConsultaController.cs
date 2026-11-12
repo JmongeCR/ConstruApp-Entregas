@@ -56,6 +56,9 @@ public sealed class PropuestasConsultaController(IUnitOfWork uow) : ControllerBa
         if (proyecto.Estado is not (EstadoProyecto.Publicado or EstadoProyecto.EnPropuestas))
             return Conflict(new { message = "El proyecto ya no recibe cotizaciones." });
 
+        var maximoTexto = (await uow.Configuraciones.FindAsync(c => c.Clave == "proyectos.max_propuestas")).FirstOrDefault()?.Valor;
+        if (int.TryParse(maximoTexto, out var maximo) && await uow.Propuestas.CountAsync(p => p.ProyectoId == proyecto.Id) >= maximo)
+            return Conflict(new { message = "El proyecto alcanzó el máximo de propuestas configurado." });
         var propuesta = new Propuesta
         {
             ProyectoId = proyecto.Id,
