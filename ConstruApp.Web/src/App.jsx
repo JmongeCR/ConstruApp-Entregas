@@ -68,6 +68,7 @@ const PerfilesFerreteria = lazy(() => import('./pages/perfiles/PerfilesFerreteri
 const ExplorarConstructores = lazy(() => import('./pages/publico/ExplorarConstructores'));
 const AceptarInvitacion  = lazy(() => import('./pages/invitacion/AceptarInvitacion'));
 const ActivarCuenta      = lazy(() => import('./pages/invitacion/ActivarCuenta'));
+const BandejaMensajes    = lazy(() => import('./pages/mensajes/BandejaMensajes'));
 
 // Auth pages (NOT lazy — tiny and always needed)
 import Login          from './pages/auth/Login';
@@ -317,6 +318,7 @@ function AppRoutes() {
         <Route path="/perfil"                  element={<MiPerfil />} />
         <Route path="/configuracion"           element={<Configuracion />} />
         <Route path="/notificaciones"          element={<Notificaciones />} />
+        <Route path="/mensajes"                element={<Suspense fallback={<PageLoader />}><BandejaMensajes /></Suspense>} />
         <Route path="/calificaciones"          element={<Calificaciones />} />
 
         {/* Admin */}
