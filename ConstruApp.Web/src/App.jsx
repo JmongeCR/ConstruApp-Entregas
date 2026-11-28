@@ -69,6 +69,7 @@ const ExplorarConstructores = lazy(() => import('./pages/publico/ExplorarConstru
 const AceptarInvitacion  = lazy(() => import('./pages/invitacion/AceptarInvitacion'));
 const ActivarCuenta      = lazy(() => import('./pages/invitacion/ActivarCuenta'));
 const BandejaMensajes    = lazy(() => import('./pages/mensajes/BandejaMensajes'));
+const PanelReputacion    = lazy(() => import('./pages/calificaciones/PanelReputacion'));
 
 // Auth pages (NOT lazy — tiny and always needed)
 import Login          from './pages/auth/Login';
@@ -320,6 +321,7 @@ function AppRoutes() {
         <Route path="/notificaciones"          element={<Notificaciones />} />
         <Route path="/mensajes"                element={<Suspense fallback={<PageLoader />}><BandejaMensajes /></Suspense>} />
         <Route path="/calificaciones"          element={<Calificaciones />} />
+        <Route path="/reputacion"              element={<Suspense fallback={<PageLoader />}><PanelReputacion /></Suspense>} />
 
         {/* Admin */}
         <Route path="/admin"                   element={<RoleGuard roles={['Admin']}><AdminPanel /></RoleGuard>} />

@@ -1591,10 +1591,183 @@ function TabConfiguracion() {
 }
 
 // ════════════════════════════════════════════════════════
+//  TAB 7 — Reportes
+// ════════════════════════════════════════════════════════
+const PERIODOS = [
+  { label: 'Últimos 7 días',  value: 7 },
+  { label: 'Últimos 30 días', value: 30 },
+  { label: 'Últimos 90 días', value: 90 },
+  { label: 'Último año',      value: 365 },
+];
+
+function TabReportes() {
+  const [periodo,    setPeriodo]   = useState(30);
+  const [subTab,     setSubTab]    = useState(0);
+  const [proyectos,  setProyectos] = useState(null);
+  const [facturacion,setFactura]   = useState(null);
+  const [loading,    setLoading]   = useState(false);
+
+  const cargar = useCallback(async (p) => {
+    setLoading(true);
+    try {
+      const [rp, rf] = await Promise.all([
+        adminApi.reporteProyectos(p),
+        adminApi.reporteFacturacion(p),
+      ]);
+      setProyectos(rp.data);
+      setFactura(rf.data);
+    } catch { /* ignore */ }
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { cargar(periodo); }, [cargar, periodo]);
+
+  return (
+    <Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, flexWrap: 'wrap', gap: 1 }}>
+        <Typography variant="h6" fontWeight={700}>Reportes de operación</Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <FormControl size="small" sx={{ minWidth: 160 }}>
+            <InputLabel>Período</InputLabel>
+            <Select value={periodo} label="Período" onChange={e => setPeriodo(e.target.value)}>
+              {PERIODOS.map(p => <MenuItem key={p.value} value={p.value}>{p.label}</MenuItem>)}
+            </Select>
+          </FormControl>
+          <IconButton size="small" onClick={() => cargar(periodo)} title="Actualizar">
+            <RefreshIcon fontSize="small" />
+          </IconButton>
+        </Box>
+      </Box>
+
+      <Tabs value={subTab} onChange={(_, v) => setSubTab(v)} sx={{ mb: 2.5, borderBottom: '1px solid #E2E8F0' }}>
+        <Tab label="Proyectos" icon={<FolderIcon fontSize="small" />} iconPosition="start" />
+        <Tab label="Facturación" icon={<ReceiptIcon fontSize="small" />} iconPosition="start" />
+      </Tabs>
+
+      {loading && <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}><CircularProgress /></Box>}
+
+      {/* ── Proyectos ── */}
+      {!loading && subTab === 0 && proyectos && (
+        <Box>
+          <Grid container spacing={2} mb={3}>
+            <Grid size={{ xs: 6, sm: 3 }}><KpiCard label="Total proyectos"  value={proyectos.total}    icon={<FolderIcon />} /></Grid>
+            <Grid size={{ xs: 6, sm: 3 }}><KpiCard label="En curso"         value={proyectos.activos}  icon={<TrendingUpIcon />} color="#0891b2" /></Grid>
+            <Grid size={{ xs: 6, sm: 3 }}><KpiCard label="Cerrados"         value={proyectos.cerrados} icon={<AssignmentTurnedInIcon />} color="#16a34a" /></Grid>
+            <Grid size={{ xs: 6, sm: 3 }}><KpiCard label="Publicados"       value={proyectos.porEstado?.find(e => e.estado === 'Publicados')?.cantidad ?? 0} icon={<ArticleIcon />} color="#9333ea" /></Grid>
+          </Grid>
+
+          <Typography variant="subtitle2" fontWeight={700} mb={1.5}>Proyectos por estado</Typography>
+          <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2, mb: 3 }}>
+            <Table size="small">
+              <TableHead>
+                <TableRow sx={{ bgcolor: '#F8FAFC' }}>
+                  <TableCell sx={{ fontWeight: 700 }}>Estado</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 700 }}>Cantidad</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 700 }}>% del total</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {proyectos.porEstado?.map(row => (
+                  <TableRow key={row.estado} hover>
+                    <TableCell>{row.estado}</TableCell>
+                    <TableCell align="right">{row.cantidad}</TableCell>
+                    <TableCell align="right">
+                      {proyectos.total > 0 ? `${((row.cantidad / proyectos.total) * 100).toFixed(1)}%` : '—'}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+
+          {proyectos.recientes?.length > 0 && (
+            <>
+              <Typography variant="subtitle2" fontWeight={700} mb={1.5}>
+                Proyectos creados en el período ({proyectos.recientes.length})
+              </Typography>
+              <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow sx={{ bgcolor: '#F8FAFC' }}>
+                      <TableCell sx={{ fontWeight: 700 }}>ID</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>Título</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>Estado</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>Creado</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {proyectos.recientes.map(p => (
+                      <TableRow key={p.id} hover>
+                        <TableCell>#{p.id}</TableCell>
+                        <TableCell>{p.titulo}</TableCell>
+                        <TableCell><Chip label={p.estado} size="small" /></TableCell>
+                        <TableCell>{fmtDate(p.fechaCreacion)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </>
+          )}
+        </Box>
+      )}
+
+      {/* ── Facturación ── */}
+      {!loading && subTab === 1 && facturacion && (
+        <Box>
+          <Grid container spacing={2} mb={3}>
+            <Grid size={{ xs: 6, sm: 3 }}><KpiCard label="Total facturado"  value={fmtCRC(facturacion.totalFacturado)}  icon={<ReceiptIcon />} /></Grid>
+            <Grid size={{ xs: 6, sm: 3 }}><KpiCard label="Cobrado"          value={fmtCRC(facturacion.totalCobrado)}    icon={<CheckCircleIcon />} color="#16a34a" /></Grid>
+            <Grid size={{ xs: 6, sm: 3 }}><KpiCard label="Pendiente"        value={fmtCRC(facturacion.totalPendiente)}  icon={<HourglassEmptyIcon />} color="#d97706" /></Grid>
+            <Grid size={{ xs: 6, sm: 3 }}><KpiCard label="Facturas"         value={facturacion.facturas}                icon={<ArticleIcon />} color="#9333ea" /></Grid>
+          </Grid>
+
+          {facturacion.desglose?.length > 0 ? (
+            <>
+              <Typography variant="subtitle2" fontWeight={700} mb={1.5}>Desglose por proyecto</Typography>
+              <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow sx={{ bgcolor: '#F8FAFC' }}>
+                      <TableCell sx={{ fontWeight: 700 }}>Proyecto</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>Facturas</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>Facturado</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>Cobrado</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>Pendiente</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {facturacion.desglose.map(row => (
+                      <TableRow key={row.proyectoId} hover>
+                        <TableCell>{row.tituloProyecto}</TableCell>
+                        <TableCell align="right">{row.cantidad}</TableCell>
+                        <TableCell align="right">{fmtCRC(row.facturado)}</TableCell>
+                        <TableCell align="right">{fmtCRC(row.cobrado)}</TableCell>
+                        <TableCell align="right">
+                          <Typography fontSize={13} color={row.pendiente > 0 ? '#d97706' : 'text.primary'} fontWeight={row.pendiente > 0 ? 700 : 400}>
+                            {fmtCRC(row.pendiente)}
+                          </Typography>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </>
+          ) : (
+            <Alert severity="info">No hay facturas emitidas en el período seleccionado.</Alert>
+          )}
+        </Box>
+      )}
+    </Box>
+  );
+}
+
+// ════════════════════════════════════════════════════════
 //  PÁGINA PRINCIPAL
 // ════════════════════════════════════════════════════════
 // ════════════════════════════════════════════════════════
-//  TAB 7 — Solicitudes de acceso
+//  TAB 8 — Solicitudes de acceso
 // ════════════════════════════════════════════════════════
 const ROLES_ASIGNABLES = ['Cliente', 'Constructor', 'Proveedor', 'Supervisor', 'MaestroObra', 'Arquitecto', 'Ingeniero'];
 
@@ -1749,6 +1922,7 @@ const TABS_DEF = [
   { label: 'Empresas',         icon: <BusinessIcon fontSize="small" /> },
   { label: 'Auditoría',        icon: <SecurityIcon fontSize="small" /> },
   { label: 'Configuración',    icon: <SettingsIcon fontSize="small" /> },
+  { label: 'Reportes',         icon: <ReceiptIcon fontSize="small" /> },
   { label: 'Solicitudes',      icon: <HourglassEmptyIcon fontSize="small" /> },
 ];
 
@@ -1783,7 +1957,8 @@ export default function AdminPanel() {
       {tab === 3 && <TabEmpresas />}
       {tab === 4 && <TabAuditoria />}
       {tab === 5 && <TabConfiguracion />}
-      {tab === 6 && <TabSolicitudes />}
+      {tab === 6 && <TabReportes />}
+      {tab === 7 && <TabSolicitudes />}
     </Box>
   );
 }

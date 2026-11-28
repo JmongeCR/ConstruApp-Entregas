@@ -168,6 +168,7 @@ export const calificacionesApi = {
   getAll:        ()     => api.get('/calificaciones'),
   getByUsuario:  (uid)  => api.get(`/calificaciones/usuario/${uid}`),
   getByProyecto: (pid)  => api.get(`/calificaciones/proyecto/${pid}`),
+  miPanel:       ()     => api.get('/calificaciones/mi-panel'),
   create:        (data) => api.post('/calificaciones', data),
   delete:        (id)   => api.delete(`/calificaciones/${id}`),
 };
@@ -276,6 +277,9 @@ export const adminApi = {
   getSolicitudes:         ()                => api.get('/admin/solicitudes'),
   aprobarSolicitud:       (id, rol)         => api.post(`/admin/solicitudes/${id}/aprobar`, { rol }),
   rechazarSolicitud:      (id, motivo)      => api.post(`/admin/solicitudes/${id}/rechazar`, { motivo }),
+  // Reportes
+  reporteProyectos:       (periodo = 30)    => api.get('/admin/reportes/proyectos', { params: { periodo } }),
+  reporteFacturacion:     (periodo = 30)    => api.get('/admin/reportes/facturacion', { params: { periodo } }),
 };
 
 // ── Empresa (dueño/admin de constructora) ─────────────────────────────────────
