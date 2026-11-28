@@ -44,6 +44,8 @@ public class UnitOfWork : IUnitOfWork
     public IRepository<Notificacion>            Notificaciones        { get; }
     public IRepository<EmailLog>                EmailLogs             { get; }
     public IRepository<FavoritoProveedor>       FavoritosProveedor    { get; }
+    public IRepository<SolicitudRetiro>         SolicitudesRetiro     { get; }
+    public IRepository<Disputa>                 Disputas              { get; }
 
     public UnitOfWork(AppDbContext context)
     {
@@ -82,6 +84,8 @@ public class UnitOfWork : IUnitOfWork
         Notificaciones        = new Repository<Notificacion>(context);
         EmailLogs             = new Repository<EmailLog>(context);
         FavoritosProveedor    = new Repository<FavoritoProveedor>(context);
+        SolicitudesRetiro     = new Repository<SolicitudRetiro>(context);
+        Disputas              = new Repository<Disputa>(context);
     }
 
     public async Task GuardarCotizacionConVersionAsync(CotizacionIA cotizacion)

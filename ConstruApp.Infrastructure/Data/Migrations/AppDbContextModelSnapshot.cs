@@ -422,6 +422,57 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                     b.ToTable("CotizacionesIA");
                 });
 
+            modelBuilder.Entity("ConstruApp.Core.Entities.Disputa", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AperturaId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("EvidenciaUrl")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("FacturaId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FechaApertura")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaResolucion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("MontoResolucion")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Resolucion")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("RespuestaProveedor")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("ResueltoPorId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TipoResolucion")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Disputas");
+                });
+
             modelBuilder.Entity("ConstruApp.Core.Entities.EmailLog", b =>
                 {
                     b.Property<int>("Id")
@@ -1738,6 +1789,48 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("RolPermisos");
+                });
+
+            modelBuilder.Entity("ConstruApp.Core.Entities.SolicitudRetiro", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Comprobante")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CuentaBancaria")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("FechaEjecutada")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaSolicitud")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Monto")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("NombreBanco")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Notas")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ProveedorId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SolicitudesRetiro");
                 });
 
             modelBuilder.Entity("ConstruApp.Core.Entities.TareaFase", b =>

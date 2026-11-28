@@ -173,6 +173,24 @@ export const calificacionesApi = {
   delete:        (id)   => api.delete(`/calificaciones/${id}`),
 };
 
+// ── Retiros ───────────────────────────────────────────────────────────────────
+export const retirosApi = {
+  balance:       ()            => api.get('/retiros/balance'),
+  getHistorial:  ()            => api.get('/retiros'),
+  solicitar:     (data)        => api.post('/retiros', data),
+  adminGetAll:   (estado)      => api.get('/retiros/admin', { params: { estado } }),
+  cambiarEstado: (id, data)    => api.put(`/retiros/${id}/estado`, data),
+};
+
+// ── Disputas ──────────────────────────────────────────────────────────────────
+export const disputasApi = {
+  getAll:    ()            => api.get('/disputas'),
+  getById:   (id)          => api.get(`/disputas/${id}`),
+  abrir:     (data)        => api.post('/disputas', data),
+  responder: (id, data)    => api.put(`/disputas/${id}/respuesta`, data),
+  resolver:  (id, data)    => api.put(`/disputas/${id}/resolver`, data),
+};
+
 // ── Mensajes / Chat ───────────────────────────────────────────────────────────
 export const mensajesApi = {
   // Widget global
