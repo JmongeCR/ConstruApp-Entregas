@@ -204,6 +204,9 @@ export const mensajesApi = {
   sendChat:         (pid, data)     => api.post(`/mensajes/proyecto/${pid}/chat`, data),
   getByPropuesta:   (pid)           => api.get(`/mensajes/propuesta/${pid}`),
   send:             (data)          => api.post('/mensajes', data),
+  // Preferencias de conversación
+  getPreferencias:  ()              => api.get('/mensajes/preferencias'),
+  setPreferencia:   (pid, data)     => api.put(`/mensajes/preferencias/${pid}`, data),
 };
 
 // ── Documentos ────────────────────────────────────────────────────────────────
@@ -323,6 +326,7 @@ export const permisosApi = {
 export const auditoriaApi = {
   getLogs:                (params)          => api.get('/auditoria/logs', { params }),
   getModulos:             ()                => api.get('/auditoria/modulos'),
+  getAcciones:            ()                => api.get('/auditoria/acciones'),
   getPorUsuario:          (id, params)      => api.get(`/auditoria/usuario/${id}`, { params }),
   getResumen:             ()                => api.get('/auditoria/resumen'),
 };
@@ -466,4 +470,11 @@ export const perfilesFerreteriaApi = {
   getMio:  ()         => api.get('/perfiles/proveedor/mio'),
   create:  (data)     => api.post('/perfiles/proveedor', data),
   update:  (id, data) => api.put(`/perfiles/proveedor/${id}`, data),
+};
+
+export const terminosApi = {
+  getVigente: ()     => api.get('/terminos/vigente'),
+  getAll:     ()     => api.get('/terminos'),
+  crear:      (data) => api.post('/terminos', data),
+  eliminar:   (id)   => api.delete(`/terminos/${id}`),
 };

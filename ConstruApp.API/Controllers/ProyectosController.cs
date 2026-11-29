@@ -24,6 +24,7 @@ public class ProyectosController : ControllerBase
     {
         { (EstadoProyecto.Publicado,    Rol.Cliente),      [EstadoProyecto.Cancelado] },
         { (EstadoProyecto.EnPropuestas, Rol.Cliente),      [EstadoProyecto.Cancelado] },
+        { (EstadoProyecto.EnCurso,      Rol.Cliente),      [EstadoProyecto.Completado] },
         { (EstadoProyecto.EnCurso,      Rol.Admin),        [EstadoProyecto.Completado, EstadoProyecto.Cancelado] },
         { (EstadoProyecto.Publicado,    Rol.Admin),        [EstadoProyecto.Cancelado] },
     };

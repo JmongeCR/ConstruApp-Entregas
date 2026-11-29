@@ -339,6 +339,35 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                     b.ToTable("Configuraciones");
                 });
 
+            modelBuilder.Entity("ConstruApp.Core.Entities.ConversacionPreferencia", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Archivada")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("Prioritaria")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ProyectoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProyectoId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("ConversacionPreferencias");
+                });
+
             modelBuilder.Entity("ConstruApp.Core.Entities.CotizacionIA", b =>
                 {
                     b.Property<int>("Id")
@@ -1882,6 +1911,43 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                     b.ToTable("TareasFase");
                 });
 
+            modelBuilder.Entity("ConstruApp.Core.Entities.TerminosCondiciones", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("CreadoPorId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CreadoPorNombre")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaVigencia")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("TerminosCondiciones");
+                });
+
             modelBuilder.Entity("ConstruApp.Core.Entities.Usuario", b =>
                 {
                     b.Property<int>("Id")
@@ -2292,6 +2358,25 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("ModificadoPor");
+                });
+
+            modelBuilder.Entity("ConstruApp.Core.Entities.ConversacionPreferencia", b =>
+                {
+                    b.HasOne("ConstruApp.Core.Entities.Proyecto", "Proyecto")
+                        .WithMany()
+                        .HasForeignKey("ProyectoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ConstruApp.Core.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Proyecto");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("ConstruApp.Core.Entities.CotizacionIA", b =>

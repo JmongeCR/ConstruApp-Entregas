@@ -55,6 +55,8 @@ public class AppDbContext : IdentityDbContext<Usuario, IdentityRole<int>, int>
     // ── Pagos / Retiros / Disputas ─────────────────────────────────────────────
     public DbSet<SolicitudRetiro>         SolicitudesRetiro      => Set<SolicitudRetiro>();
     public DbSet<Disputa>                 Disputas               => Set<Disputa>();
+    public DbSet<ConversacionPreferencia> ConversacionPreferencias => Set<ConversacionPreferencia>();
+    public DbSet<TerminosCondiciones>     TerminosCondiciones      => Set<TerminosCondiciones>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

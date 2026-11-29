@@ -199,6 +199,15 @@ public class AdminController : ControllerBase
         if (user is null) return NotFound();
         if (!Enum.TryParse<Rol>(req.Rol, true, out var rol))
             return BadRequest(new { message = "Rol inválido." });
+
+        // Protección último administrador
+        if (user.Rol == Rol.Admin && rol != Rol.Admin)
+        {
+            var otrosAdmins = _userManager.Users.Count(u => u.Rol == Rol.Admin && u.Id != id);
+            if (otrosAdmins == 0)
+                return BadRequest(new { message = "No se puede cambiar el rol: es el único administrador del sistema." });
+        }
+
         user.Rol = rol;
         await _userManager.UpdateAsync(user);
         return Ok(new { message = "Rol actualizado." });

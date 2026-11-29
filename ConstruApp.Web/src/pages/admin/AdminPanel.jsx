@@ -45,12 +45,13 @@ import GroupAddIcon             from '@mui/icons-material/GroupAdd';
 import AddBusinessIcon          from '@mui/icons-material/AddBusiness';
 import PersonRemoveIcon         from '@mui/icons-material/PersonRemove';
 import DeleteIcon               from '@mui/icons-material/Delete';
+import ManageAccountsIcon       from '@mui/icons-material/ManageAccounts';
 import Accordion                from '@mui/material/Accordion';
 import AccordionSummary         from '@mui/material/AccordionSummary';
 import AccordionDetails         from '@mui/material/AccordionDetails';
 import ExpandMoreIcon           from '@mui/icons-material/ExpandMore';
 import {
-  adminApi, permisosApi, auditoriaApi, configuracionApi,
+  adminApi, permisosApi, auditoriaApi, configuracionApi, terminosApi,
 } from '../../api/endpoints';
 import { useAuth } from '../../context/AuthContext';
 
@@ -80,12 +81,35 @@ function KpiCard({ label, value, icon, color = ACCENT }) {
 function TabDashboard() {
   const [stats, setStats]     = useState(null);
   const [loading, setLoading] = useState(true);
+  const [periodo, setPeriodo] = useState(30);
 
   useEffect(() => {
+    setLoading(true);
     adminApi.getStats()
       .then(r => setStats(r.data))
       .finally(() => setLoading(false));
-  }, []);
+  }, [periodo]);
+
+  const exportarCSV = () => {
+    if (!stats) return;
+    const { usuarios: u, sistema: s } = stats;
+    const rows = [
+      ['Métrica', 'Valor'],
+      ['Total usuarios',       u.total],
+      ['Activos',              u.activos],
+      ['Bloqueados',           u.bloqueados],
+      ['Nuevos (30d)',         u.nuevosEste30d],
+      ['Logs auditoría (30d)', s.auditLogs30d],
+      ['Almacenamiento (MB)',  s.uploadsSizeMb],
+      ['Versión',              s.version],
+      ['Base de datos',        s.dbConectada ? 'Conectada' : 'Sin conexión'],
+    ];
+    const csv = rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = `dashboard_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+  };
 
   if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', mt: 6 }}><CircularProgress /></Box>;
   if (!stats)  return <Alert severity="error">No se pudo cargar el dashboard.</Alert>;
@@ -94,7 +118,22 @@ function TabDashboard() {
 
   return (
     <Box>
-      <Typography variant="h6" fontWeight={700} mb={2}>Resumen del sistema</Typography>
+      <Stack direction="row" spacing={1.5} mb={2} alignItems="center">
+        <Typography variant="h6" fontWeight={700}>Resumen del sistema</Typography>
+        <Box sx={{ flex: 1 }} />
+        <FormControl size="small" sx={{ minWidth: 130 }}>
+          <InputLabel>Período</InputLabel>
+          <Select value={periodo} label="Período" onChange={e => setPeriodo(e.target.value)}>
+            <MenuItem value={7}>Últimos 7 días</MenuItem>
+            <MenuItem value={30}>Últimos 30 días</MenuItem>
+            <MenuItem value={90}>Últimos 90 días</MenuItem>
+            <MenuItem value={365}>Último año</MenuItem>
+          </Select>
+        </FormControl>
+        <Button size="small" variant="outlined" startIcon={<SaveIcon />} onClick={exportarCSV}>
+          Exportar CSV
+        </Button>
+      </Stack>
 
       {/* Usuarios */}
       <Typography variant="subtitle2" color="text.secondary" mb={1}>Usuarios</Typography>
@@ -178,6 +217,10 @@ function TabUsuarios() {
   // eliminar dialog
   const [eliminarUser, setEliminarUser] = useState(null);
   const [eliminarLoading, setEliminarLoading] = useState(false);
+  // cambiar rol dialog
+  const [rolDialog, setRolDialog]   = useState(null); // { usuario }
+  const [nuevoRol, setNuevoRol]     = useState('');
+  const [rolLoading, setRolLoading] = useState(false);
   const [feedback, setFeedback]     = useState(null);
 
   const cargar = useCallback(async () => {
@@ -284,6 +327,19 @@ function TabUsuarios() {
     } catch (e) {
       showFeedback(e.response?.data?.message || 'Error al eliminar.', 'error');
     } finally { setEliminarLoading(false); }
+  };
+
+  const handleCambiarRol = async () => {
+    if (!nuevoRol || nuevoRol === rolDialog.usuario.rol) { setRolDialog(null); return; }
+    setRolLoading(true);
+    try {
+      await adminApi.cambiarRol(rolDialog.usuario.id, nuevoRol);
+      showFeedback(`Rol de ${rolDialog.usuario.nombre} actualizado a ${nuevoRol}.`);
+      setRolDialog(null);
+      cargar();
+    } catch (e) {
+      showFeedback(e.response?.data?.message || 'Error al cambiar rol.', 'error');
+    } finally { setRolLoading(false); }
   };
 
   const mostrarEmpresa = !ROLES_NO_EMPRESA.includes(crearForm.rol);
@@ -403,6 +459,11 @@ function TabUsuarios() {
                         </IconButton>
                       </Tooltip>
                     )}
+                    <Tooltip title="Cambiar rol">
+                      <IconButton size="small" onClick={() => { setNuevoRol(u.rol); setRolDialog({ usuario: u }); }}>
+                        <ManageAccountsIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
                     {u.id !== me?.id && (
                       <Tooltip title="Eliminar usuario">
                         <IconButton size="small" color="error"
@@ -509,6 +570,31 @@ function TabUsuarios() {
           <Button variant="contained" color="error" onClick={handleEliminar} disabled={eliminarLoading}
             startIcon={eliminarLoading ? <CircularProgress size={16} color="inherit" /> : <DeleteIcon />}>
             {eliminarLoading ? 'Eliminando…' : 'Eliminar'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* ── Cambiar rol ──────────────────────────────────────────────── */}
+      <Dialog open={!!rolDialog} onClose={() => setRolDialog(null)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <ManageAccountsIcon fontSize="small" /> Cambiar rol
+        </DialogTitle>
+        <DialogContent sx={{ pt: '12px !important' }}>
+          <Typography mb={2} color="text.secondary">{rolDialog?.usuario?.nombre} — {rolDialog?.usuario?.email}</Typography>
+          <FormControl fullWidth size="small">
+            <InputLabel>Nuevo rol</InputLabel>
+            <Select value={nuevoRol} label="Nuevo rol" onChange={e => setNuevoRol(e.target.value)}>
+              {ROLES.map(r => <MenuItem key={r} value={r}>{r}</MenuItem>)}
+            </Select>
+          </FormControl>
+          {rolDialog?.usuario?.rol === 'Admin' && nuevoRol !== 'Admin' && (
+            <Alert severity="warning" sx={{ mt: 2 }}>Este usuario perderá los privilegios de administrador.</Alert>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setRolDialog(null)} disabled={rolLoading}>Cancelar</Button>
+          <Button variant="contained" onClick={handleCambiarRol} disabled={rolLoading || nuevoRol === rolDialog?.usuario?.rol}>
+            {rolLoading ? <CircularProgress size={18} /> : 'Cambiar rol'}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1401,27 +1487,47 @@ function TabAuditoria() {
   const [total, setTotal]       = useState(0);
   const [loading, setLoading]   = useState(false);
   const [modulos, setModulos]   = useState([]);
+  const [acciones, setAcciones] = useState([]);
   const [modFilt, setModFilt]   = useState('');
+  const [accionFilt, setAccionFilt] = useState('');
   const [buscar, setBuscar]     = useState('');
   const [page, setPage]         = useState(1);
 
   const cargar = useCallback(async () => {
     setLoading(true);
     const params = { page, limit: 50 };
-    if (modFilt) params.modulo = modFilt;
-    if (buscar)  params.buscar = buscar;
+    if (modFilt)    params.modulo = modFilt;
+    if (accionFilt) params.accion = accionFilt;
+    if (buscar)     params.buscar = buscar;
     try {
-      const [logRes, modRes] = await Promise.all([
+      const [logRes, modRes, accionRes] = await Promise.all([
         auditoriaApi.getLogs(params),
-        modulos.length ? Promise.resolve({ data: modulos }) : auditoriaApi.getModulos(),
+        modulos.length  ? Promise.resolve({ data: modulos })   : auditoriaApi.getModulos(),
+        acciones.length ? Promise.resolve({ data: acciones })  : auditoriaApi.getAcciones(),
       ]);
       setData(logRes.data.data ?? []);
       setTotal(logRes.data.total ?? 0);
-      if (!modulos.length) setModulos(modRes.data);
+      if (!modulos.length)  setModulos(modRes.data);
+      if (!acciones.length) setAcciones(accionRes.data);
     } finally { setLoading(false); }
-  }, [page, modFilt, buscar]);
+  }, [page, modFilt, accionFilt, buscar]);
 
   useEffect(() => { cargar(); }, [cargar]);
+
+  const exportarCSV = () => {
+    const cols = ['Fecha','Usuario','Acción','Módulo','Detalle','IP'];
+    const filas = data.map(l => [
+      new Date(l.fecha).toLocaleString('es-CR'),
+      l.usuarioNombre, l.accion, l.modulo,
+      (l.detalle ?? '').replace(/"/g, '""'),
+      l.ipAddress ?? '',
+    ].map(v => `"${v}"`).join(','));
+    const csv = [cols.join(','), ...filas].join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = `auditoria_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+  };
 
   const accionColor = (a) => {
     if (!a) return 'default';
@@ -1446,8 +1552,19 @@ function TabAuditoria() {
             {modulos.map(m => <MenuItem key={m} value={m}>{m}</MenuItem>)}
           </Select>
         </FormControl>
+        <FormControl size="small" sx={{ minWidth: 160 }}>
+          <InputLabel>Acción</InputLabel>
+          <Select value={accionFilt} label="Acción" onChange={e => { setAccionFilt(e.target.value); setPage(1); }}>
+            <MenuItem value="">Todas</MenuItem>
+            {acciones.map(a => <MenuItem key={a} value={a}>{a}</MenuItem>)}
+          </Select>
+        </FormControl>
         <IconButton onClick={cargar} size="small"><RefreshIcon /></IconButton>
         <Typography variant="caption" color="text.secondary">{total} registros</Typography>
+        <Box sx={{ flex: 1 }} />
+        <Button size="small" variant="outlined" startIcon={<SaveIcon />} onClick={exportarCSV}>
+          Exportar CSV
+        </Button>
       </Stack>
 
       <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
@@ -1915,6 +2032,135 @@ function TabSolicitudes() {
   );
 }
 
+// ════════════════════════════════════════════════════════
+//  TAB — Términos y Condiciones
+// ════════════════════════════════════════════════════════
+function TabTerminos() {
+  const [lista, setLista]       = useState([]);
+  const [loading, setLoading]   = useState(false);
+  const [crearOpen, setCrearOpen] = useState(false);
+  const [form, setForm]         = useState({ version: '', contenido: '', fechaVigencia: '' });
+  const [saving, setSaving]     = useState(false);
+  const [feedback, setFeedback] = useState(null);
+
+  const notify = (msg, severity = 'success') => {
+    setFeedback({ msg, severity });
+    setTimeout(() => setFeedback(null), 3500);
+  };
+
+  const cargar = useCallback(async () => {
+    setLoading(true);
+    try {
+      const r = await terminosApi.getAll();
+      setLista(r.data);
+    } catch { notify('Error al cargar términos.', 'error'); }
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { cargar(); }, [cargar]);
+
+  const handleCrear = async () => {
+    if (!form.version || !form.contenido) { notify('Versión y contenido son obligatorios.', 'error'); return; }
+    setSaving(true);
+    try {
+      await terminosApi.crear({
+        version:       form.version,
+        contenido:     form.contenido,
+        fechaVigencia: form.fechaVigencia || undefined,
+      });
+      notify('Términos publicados correctamente.');
+      setCrearOpen(false);
+      setForm({ version: '', contenido: '', fechaVigencia: '' });
+      cargar();
+    } catch (e) { notify(e.response?.data?.message || 'Error al publicar.', 'error'); }
+    finally { setSaving(false); }
+  };
+
+  const handleEliminar = async (id) => {
+    try {
+      await terminosApi.eliminar(id);
+      notify('Versión eliminada.');
+      cargar();
+    } catch (e) { notify(e.response?.data?.message || 'Error al eliminar.', 'error'); }
+  };
+
+  const fmtDt = (d) => d ? new Date(d).toLocaleDateString('es-CR') : '—';
+
+  return (
+    <Box>
+      {feedback && <Alert severity={feedback.severity} sx={{ mb: 2 }}>{feedback.msg}</Alert>}
+
+      <Stack direction="row" alignItems="center" mb={2} spacing={1.5}>
+        <Typography variant="h6" fontWeight={700} sx={{ flex: 1 }}>Términos y Condiciones</Typography>
+        <Button variant="contained" startIcon={<ArticleIcon />}
+          onClick={() => setCrearOpen(true)}
+          sx={{ bgcolor: ACCENT, textTransform: 'none', fontWeight: 700 }}>
+          Nueva versión
+        </Button>
+      </Stack>
+
+      {loading ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}><CircularProgress /></Box>
+      ) : lista.length === 0 ? (
+        <Alert severity="info">No hay versiones publicadas.</Alert>
+      ) : (
+        <Stack spacing={2}>
+          {lista.map(t => (
+            <Card key={t.id} variant="outlined" sx={{ borderRadius: 2, border: t.activo ? `1.5px solid ${ACCENT}` : undefined }}>
+              <CardContent>
+                <Stack direction="row" alignItems="center" spacing={1} mb={1}>
+                  <Typography fontWeight={700}>Versión {t.version}</Typography>
+                  {t.activo && <Chip label="Vigente" size="small" color="primary" sx={{ fontWeight: 700 }} />}
+                  <Box sx={{ flex: 1 }} />
+                  <Typography variant="caption" color="text.secondary">
+                    Vigente desde: {fmtDt(t.fechaVigencia)} · Creado por {t.creadoPorNombre}
+                  </Typography>
+                  {!t.activo && (
+                    <Tooltip title="Eliminar versión">
+                      <IconButton size="small" color="error" onClick={() => handleEliminar(t.id)}>
+                        <DeleteIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  )}
+                </Stack>
+                <Typography variant="body2" color="text.secondary"
+                  sx={{ whiteSpace: 'pre-wrap', maxHeight: 120, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {t.contenido}
+                </Typography>
+              </CardContent>
+            </Card>
+          ))}
+        </Stack>
+      )}
+
+      <Dialog open={crearOpen} onClose={() => setCrearOpen(false)} maxWidth="md" fullWidth>
+        <DialogTitle>Publicar nueva versión de Términos</DialogTitle>
+        <DialogContent sx={{ pt: '12px !important' }}>
+          <Stack spacing={2} mt={.5}>
+            <Stack direction="row" spacing={2}>
+              <TextField label="Versión" size="small" sx={{ width: 140 }}
+                value={form.version} onChange={e => setForm(f => ({ ...f, version: e.target.value }))}
+                placeholder="1.0" />
+              <TextField label="Fecha de vigencia" size="small" type="date"
+                InputLabelProps={{ shrink: true }} sx={{ width: 200 }}
+                value={form.fechaVigencia} onChange={e => setForm(f => ({ ...f, fechaVigencia: e.target.value }))} />
+            </Stack>
+            <TextField label="Contenido" multiline rows={12} size="small" fullWidth
+              value={form.contenido} onChange={e => setForm(f => ({ ...f, contenido: e.target.value }))}
+              placeholder="Ingrese el texto completo de los términos y condiciones…" />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setCrearOpen(false)}>Cancelar</Button>
+          <Button variant="contained" onClick={handleCrear} disabled={saving}>
+            {saving ? <CircularProgress size={18} /> : 'Publicar'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Box>
+  );
+}
+
 const TABS_DEF = [
   { label: 'Dashboard',        icon: <DashboardIcon fontSize="small" /> },
   { label: 'Usuarios',         icon: <PeopleIcon fontSize="small" /> },
@@ -1924,6 +2170,7 @@ const TABS_DEF = [
   { label: 'Configuración',    icon: <SettingsIcon fontSize="small" /> },
   { label: 'Reportes',         icon: <ReceiptIcon fontSize="small" /> },
   { label: 'Solicitudes',      icon: <HourglassEmptyIcon fontSize="small" /> },
+  { label: 'Términos',         icon: <ArticleIcon fontSize="small" /> },
 ];
 
 export default function AdminPanel() {
@@ -1959,6 +2206,7 @@ export default function AdminPanel() {
       {tab === 5 && <TabConfiguracion />}
       {tab === 6 && <TabReportes />}
       {tab === 7 && <TabSolicitudes />}
+      {tab === 8 && <TabTerminos />}
     </Box>
   );
 }

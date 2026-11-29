@@ -1,13 +1,18 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Box, Typography, Avatar, Chip, TextField, IconButton,
-  CircularProgress, Badge, Divider, Paper,
+  CircularProgress, Badge, Divider, Paper, Tooltip, InputAdornment,
 } from '@mui/material';
 import SendIcon           from '@mui/icons-material/Send';
 import ArrowBackIcon      from '@mui/icons-material/ArrowBack';
 import TagIcon            from '@mui/icons-material/Tag';
 import FolderOpenIcon     from '@mui/icons-material/FolderOpen';
 import ChatIcon           from '@mui/icons-material/Chat';
+import StarIcon           from '@mui/icons-material/Star';
+import StarBorderIcon     from '@mui/icons-material/StarBorder';
+import ArchiveIcon        from '@mui/icons-material/Archive';
+import UnarchiveIcon      from '@mui/icons-material/Unarchive';
+import SearchIcon         from '@mui/icons-material/Search';
 import { mensajesApi }    from '../../api/endpoints';
 import { useAuth }        from '../../context/AuthContext';
 
@@ -34,79 +39,135 @@ const AVATAR_COLORS = ['#4F46E5','#0EA5E9','#10B981','#2563EB','#7C3AED','#DB277
 const avatarBg = (name) => AVATAR_COLORS[(name?.charCodeAt(0) ?? 0) % AVATAR_COLORS.length];
 
 // ── Panel izquierdo: lista de conversaciones ──────────────────────────────────
-function ConversationSidebar({ convs, loading, activeRoom, onSelect }) {
+function ConversationSidebar({ convs, loading, activeRoom, prefs, onSelect, onTogglePref }) {
+  const [buscar,       setBuscar]       = useState('');
+  const [verArchivadas, setVerArchivadas] = useState(false);
+
   if (loading) return (
     <Box sx={{ display: 'flex', justifyContent: 'center', pt: 6 }}>
       <CircularProgress size={28} />
     </Box>
   );
 
-  if (!convs.length) return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flex: 1, gap: 1.5, p: 3 }}>
-      <ChatIcon sx={{ fontSize: 48, color: '#CBD5E1' }} />
-      <Typography color="text.secondary" textAlign="center" fontSize={14}>
-        No hay conversaciones activas.
-      </Typography>
-    </Box>
-  );
+  const getPref = (pid) => prefs[pid] ?? { archivada: false, prioritaria: false };
 
-  return (
-    <Box sx={{ overflowY: 'auto', flex: 1 }}>
-      {convs.map(proy => (
-        <Box key={proy.proyectoId}>
-          <Box sx={{ px: 2, py: 1, bgcolor: '#F8FAFC', borderBottom: '1px solid #F1F5F9', display: 'flex', alignItems: 'center', gap: 1 }}>
-            <FolderOpenIcon sx={{ fontSize: 13, color: '#94A3B8' }} />
-            <Typography fontSize={11.5} fontWeight={700} color="#475569" noWrap sx={{ flex: 1, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              {proy.titulo}
-            </Typography>
-            {proy.totalNoLeidos > 0 && (
-              <Chip label={proy.totalNoLeidos} size="small"
-                sx={{ height: 16, fontSize: 10, fontWeight: 700, bgcolor: ACCENT, color: '#fff', '& .MuiChip-label': { px: 0.75 } }} />
-            )}
-          </Box>
+  const filtradas  = convs.filter(p => !buscar || p.titulo.toLowerCase().includes(buscar.toLowerCase()));
+  const activas    = filtradas.filter(p => !getPref(p.proyectoId).archivada);
+  const archivadas = filtradas.filter(p =>  getPref(p.proyectoId).archivada);
+  const ordenadas  = [...activas].sort((a, b) => {
+    const pa = getPref(a.proyectoId).prioritaria ? 1 : 0;
+    const pb = getPref(b.proyectoId).prioritaria ? 1 : 0;
+    return pb - pa;
+  });
 
-          {CANALES.map(c => {
-            const canalData = proy.canales?.find(x => x.canal === c.id);
-            const noLeidos  = canalData?.noLeidos ?? 0;
-            const isActive  = activeRoom?.proyectoId === proy.proyectoId && activeRoom?.canal === c.id;
-            return (
-              <Box
-                key={c.id}
-                onClick={() => onSelect({ proyectoId: proy.proyectoId, titulo: proy.titulo, canal: c.id })}
-                sx={{
-                  display: 'flex', alignItems: 'center', gap: 1.5,
-                  px: 2, py: 1.1, cursor: 'pointer',
-                  borderBottom: '1px solid #F8FAFC',
-                  bgcolor: isActive ? '#EFF6FF' : 'transparent',
-                  borderLeft: isActive ? `3px solid ${ACCENT}` : '3px solid transparent',
-                  transition: 'all .12s',
-                  '&:hover': { bgcolor: '#EFF6FF' },
-                }}
-              >
-                <TagIcon sx={{ fontSize: 14, color: c.color, flexShrink: 0 }} />
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Typography fontSize={12.5} fontWeight={noLeidos > 0 ? 700 : 500} color={noLeidos > 0 ? '#1E293B' : '#475569'}>
-                      {c.label}
-                    </Typography>
-                    <Typography fontSize={10.5} color="#94A3B8" ml={0.5}>
-                      {canalData?.ultimaFecha ? fmtTime(canalData.ultimaFecha) : ''}
-                    </Typography>
-                  </Box>
-                  {canalData?.ultimoMensaje && (
-                    <Typography fontSize={11.5} color={noLeidos > 0 ? '#334155' : '#94A3B8'} noWrap fontWeight={noLeidos > 0 ? 600 : 400}>
-                      {canalData.ultimoMensaje}
-                    </Typography>
-                  )}
+  const ProyectoRow = ({ proy }) => {
+    const pref      = getPref(proy.proyectoId);
+    const isActive  = activeRoom?.proyectoId === proy.proyectoId;
+    return (
+      <Box key={proy.proyectoId}>
+        <Box sx={{ px: 2, py: 1, bgcolor: '#F8FAFC', borderBottom: '1px solid #F1F5F9', display: 'flex', alignItems: 'center', gap: 1 }}>
+          {pref.prioritaria && <StarIcon sx={{ fontSize: 13, color: '#D97706' }} />}
+          {!pref.prioritaria && <FolderOpenIcon sx={{ fontSize: 13, color: '#94A3B8' }} />}
+          <Typography fontSize={11.5} fontWeight={700} color="#475569" noWrap sx={{ flex: 1, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            {proy.titulo}
+          </Typography>
+          {proy.totalNoLeidos > 0 && (
+            <Chip label={proy.totalNoLeidos} size="small"
+              sx={{ height: 16, fontSize: 10, fontWeight: 700, bgcolor: ACCENT, color: '#fff', '& .MuiChip-label': { px: 0.75 } }} />
+          )}
+          <Tooltip title={pref.prioritaria ? 'Quitar prioridad' : 'Marcar prioritaria'}>
+            <IconButton size="small" sx={{ p: 0.3 }}
+              onClick={e => { e.stopPropagation(); onTogglePref(proy.proyectoId, 'prioritaria', !pref.prioritaria); }}>
+              {pref.prioritaria
+                ? <StarIcon sx={{ fontSize: 14, color: '#D97706' }} />
+                : <StarBorderIcon sx={{ fontSize: 14, color: '#CBD5E1' }} />}
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={pref.archivada ? 'Desarchivar' : 'Archivar'}>
+            <IconButton size="small" sx={{ p: 0.3 }}
+              onClick={e => { e.stopPropagation(); onTogglePref(proy.proyectoId, 'archivada', !pref.archivada); }}>
+              {pref.archivada
+                ? <UnarchiveIcon sx={{ fontSize: 14, color: '#94A3B8' }} />
+                : <ArchiveIcon   sx={{ fontSize: 14, color: '#CBD5E1' }} />}
+            </IconButton>
+          </Tooltip>
+        </Box>
+
+        {CANALES.map(c => {
+          const canalData = proy.canales?.find(x => x.canal === c.id);
+          const noLeidos  = canalData?.noLeidos ?? 0;
+          const isAct     = isActive && activeRoom?.canal === c.id;
+          return (
+            <Box key={c.id}
+              onClick={() => onSelect({ proyectoId: proy.proyectoId, titulo: proy.titulo, canal: c.id })}
+              sx={{
+                display: 'flex', alignItems: 'center', gap: 1.5,
+                px: 2, py: 1.1, cursor: 'pointer',
+                borderBottom: '1px solid #F8FAFC',
+                bgcolor: isAct ? '#EFF6FF' : 'transparent',
+                borderLeft: isAct ? `3px solid ${ACCENT}` : '3px solid transparent',
+                transition: 'all .12s',
+                '&:hover': { bgcolor: '#EFF6FF' },
+              }}>
+              <TagIcon sx={{ fontSize: 14, color: c.color, flexShrink: 0 }} />
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Typography fontSize={12.5} fontWeight={noLeidos > 0 ? 700 : 500} color={noLeidos > 0 ? '#1E293B' : '#475569'}>
+                    {c.label}
+                  </Typography>
+                  <Typography fontSize={10.5} color="#94A3B8" ml={0.5}>
+                    {canalData?.ultimaFecha ? fmtTime(canalData.ultimaFecha) : ''}
+                  </Typography>
                 </Box>
-                {noLeidos > 0 && (
-                  <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: ACCENT, flexShrink: 0 }} />
+                {canalData?.ultimoMensaje && (
+                  <Typography fontSize={11.5} color={noLeidos > 0 ? '#334155' : '#94A3B8'} noWrap fontWeight={noLeidos > 0 ? 600 : 400}>
+                    {canalData.ultimoMensaje}
+                  </Typography>
                 )}
               </Box>
-            );
-          })}
-        </Box>
-      ))}
+              {noLeidos > 0 && <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: ACCENT, flexShrink: 0 }} />}
+            </Box>
+          );
+        })}
+      </Box>
+    );
+  };
+
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
+      {/* Búsqueda */}
+      <Box sx={{ px: 1.5, py: 1, borderBottom: '1px solid #F1F5F9' }}>
+        <TextField size="small" fullWidth placeholder="Filtrar por proyecto…" value={buscar}
+          onChange={e => setBuscar(e.target.value)}
+          InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon sx={{ fontSize: 16, color: '#94A3B8' }} /></InputAdornment>, sx: { fontSize: 13 } }} />
+      </Box>
+
+      <Box sx={{ overflowY: 'auto', flex: 1 }}>
+        {ordenadas.length === 0 && archivadas.length === 0 && (
+          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flex: 1, gap: 1.5, p: 3, mt: 4 }}>
+            <ChatIcon sx={{ fontSize: 48, color: '#CBD5E1' }} />
+            <Typography color="text.secondary" textAlign="center" fontSize={14}>
+              {buscar ? 'Sin resultados.' : 'No hay conversaciones activas.'}
+            </Typography>
+          </Box>
+        )}
+
+        {ordenadas.map(proy => <ProyectoRow key={proy.proyectoId} proy={proy} />)}
+
+        {/* Sección archivadas */}
+        {archivadas.length > 0 && (
+          <Box>
+            <Box onClick={() => setVerArchivadas(v => !v)}
+              sx={{ px: 2, py: 1, bgcolor: '#F1F5F9', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 1, borderTop: '1px solid #E2E8F0' }}>
+              <ArchiveIcon sx={{ fontSize: 13, color: '#94A3B8' }} />
+              <Typography fontSize={11} fontWeight={700} color="#94A3B8" sx={{ textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                Archivadas ({archivadas.length})
+              </Typography>
+            </Box>
+            {verArchivadas && archivadas.map(proy => <ProyectoRow key={proy.proyectoId} proy={proy} />)}
+          </Box>
+        )}
+      </Box>
     </Box>
   );
 }
@@ -252,18 +313,32 @@ export default function BandejaMensajes() {
   const [convs,      setConvs]  = useState([]);
   const [loading,    setLoading] = useState(true);
   const [activeRoom, setRoom]   = useState(null);
+  const [prefs,      setPrefs]  = useState({});  // { [proyectoId]: { archivada, prioritaria } }
 
   const userId = usuario?.id ?? usuario?.Id;
 
   const fetchConvs = useCallback(async () => {
     try {
-      const { data } = await mensajesApi.conversaciones();
-      setConvs(data);
+      const [convRes, prefRes] = await Promise.all([
+        mensajesApi.conversaciones(),
+        mensajesApi.getPreferencias(),
+      ]);
+      setConvs(convRes.data);
+      const map = {};
+      (prefRes.data ?? []).forEach(p => { map[p.proyectoId] = { archivada: p.archivada, prioritaria: p.prioritaria }; });
+      setPrefs(map);
     } catch { /* ignore */ }
     finally { setLoading(false); }
   }, []);
 
   useEffect(() => { fetchConvs(); }, [fetchConvs]);
+
+  const handleTogglePref = async (proyectoId, campo, valor) => {
+    setPrefs(prev => ({ ...prev, [proyectoId]: { ...(prev[proyectoId] ?? {}), [campo]: valor } }));
+    try {
+      await mensajesApi.setPreferencia(proyectoId, { [campo === 'archivada' ? 'Archivada' : 'Prioritaria']: valor });
+    } catch { /* revert on error */ fetchConvs(); }
+  };
 
   return (
     <Box sx={{ height: 'calc(100vh - 64px)', display: 'flex', overflow: 'hidden' }}>
@@ -285,7 +360,9 @@ export default function BandejaMensajes() {
           convs={convs}
           loading={loading}
           activeRoom={activeRoom}
+          prefs={prefs}
           onSelect={setRoom}
+          onTogglePref={handleTogglePref}
         />
       </Paper>
 

@@ -224,6 +224,41 @@ public sealed class MensajesController : ControllerBase
         return await SendCanal(req.ProyectoId, req.Canal ?? "General", req);
     }
 
+    // ── Preferencias de conversación (archivar / prioritaria) ─────────────────
+    // GET /api/mensajes/preferencias
+    [HttpGet("preferencias")]
+    public async Task<IActionResult> GetPreferencias()
+    {
+        var uid   = GetUserId();
+        var prefs = await _uow.ConversacionPreferencias.FindAsync(p => p.UsuarioId == uid);
+        return Ok(prefs.Select(p => new { p.ProyectoId, p.Archivada, p.Prioritaria }));
+    }
+
+    // PUT /api/mensajes/preferencias/{proyectoId}
+    [HttpPut("preferencias/{proyectoId:int}")]
+    public async Task<IActionResult> SetPreferencias(int proyectoId, [FromBody] ConversacionPrefRequest req)
+    {
+        var uid  = GetUserId();
+        var pref = (await _uow.ConversacionPreferencias.FindAsync(
+            p => p.UsuarioId == uid && p.ProyectoId == proyectoId)).FirstOrDefault();
+
+        if (pref is null)
+        {
+            pref = new ConversacionPreferencia { UsuarioId = uid, ProyectoId = proyectoId };
+            if (req.Archivada.HasValue)   pref.Archivada   = req.Archivada.Value;
+            if (req.Prioritaria.HasValue) pref.Prioritaria = req.Prioritaria.Value;
+            await _uow.ConversacionPreferencias.AddAsync(pref);
+        }
+        else
+        {
+            if (req.Archivada.HasValue)   pref.Archivada   = req.Archivada.Value;
+            if (req.Prioritaria.HasValue) pref.Prioritaria = req.Prioritaria.Value;
+            await _uow.ConversacionPreferencias.UpdateAsync(pref);
+        }
+        await _uow.SaveChangesAsync();
+        return Ok(new { pref.ProyectoId, pref.Archivada, pref.Prioritaria });
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
     private int GetUserId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -257,6 +292,12 @@ public sealed class MensajesController : ControllerBase
         var pids = await GetProyectosVisibles(uid);
         return pids.Contains(pid);
     }
+}
+
+public sealed class ConversacionPrefRequest
+{
+    public bool? Archivada   { get; set; }
+    public bool? Prioritaria { get; set; }
 }
 
 public sealed class EnviarMensajeRequest
