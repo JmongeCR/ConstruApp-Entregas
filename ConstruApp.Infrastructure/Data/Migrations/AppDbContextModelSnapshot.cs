@@ -445,6 +445,35 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                     b.ToTable("ContenidosInformativos");
                 });
 
+            modelBuilder.Entity("ConstruApp.Core.Entities.ConversacionPreferencia", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Archivada")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("Prioritaria")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ProyectoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProyectoId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("ConversacionPreferencias");
+                });
+
             modelBuilder.Entity("ConstruApp.Core.Entities.CotizacionIA", b =>
                 {
                     b.Property<int>("Id")
@@ -590,6 +619,57 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("CustodiasPago");
+                });
+
+            modelBuilder.Entity("ConstruApp.Core.Entities.Disputa", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AperturaId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("EvidenciaUrl")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("FacturaId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FechaApertura")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaResolucion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("MontoResolucion")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Resolucion")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("RespuestaProveedor")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("ResueltoPorId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TipoResolucion")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Disputas");
                 });
 
             modelBuilder.Entity("ConstruApp.Core.Entities.EmailLog", b =>
@@ -1617,12 +1697,12 @@ namespace ConstruApp.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UsuarioId")
-                        .IsUnique();
-
                     b.HasIndex("OnvoConnectedAccountId")
                         .IsUnique()
                         .HasFilter("[OnvoConnectedAccountId] IS NOT NULL");
+
+                    b.HasIndex("UsuarioId")
+                        .IsUnique();
 
                     b.ToTable("PerfilesConstructor");
                 });
@@ -2165,6 +2245,48 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                     b.ToTable("RolPermisos");
                 });
 
+            modelBuilder.Entity("ConstruApp.Core.Entities.SolicitudRetiro", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Comprobante")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CuentaBancaria")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("FechaEjecutada")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaSolicitud")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Monto")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("NombreBanco")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Notas")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ProveedorId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SolicitudesRetiro");
+                });
+
             modelBuilder.Entity("ConstruApp.Core.Entities.TareaFase", b =>
                 {
                     b.Property<int>("Id")
@@ -2212,6 +2334,43 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                     b.HasIndex("ResponsableId");
 
                     b.ToTable("TareasFase");
+                });
+
+            modelBuilder.Entity("ConstruApp.Core.Entities.TerminosCondiciones", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("CreadoPorId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CreadoPorNombre")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaVigencia")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("TerminosCondiciones");
                 });
 
             modelBuilder.Entity("ConstruApp.Core.Entities.Usuario", b =>
@@ -2624,6 +2783,25 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("ModificadoPor");
+                });
+
+            modelBuilder.Entity("ConstruApp.Core.Entities.ConversacionPreferencia", b =>
+                {
+                    b.HasOne("ConstruApp.Core.Entities.Proyecto", "Proyecto")
+                        .WithMany()
+                        .HasForeignKey("ProyectoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ConstruApp.Core.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Proyecto");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("ConstruApp.Core.Entities.CotizacionIA", b =>

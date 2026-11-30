@@ -4,6 +4,7 @@ using ConstruApp.API.Services;
 using ConstruApp.Core.Entities;
 using ConstruApp.Core.Enums;
 using ConstruApp.Infrastructure.Data;
+using ConstruApp.Infrastructure.Repositories;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -65,7 +66,7 @@ public sealed class AdminRolesControllerTests
             var principal = new ClaimsPrincipal(new ClaimsIdentity([
                 new(ClaimTypes.NameIdentifier, "99"), new(ClaimTypes.Role, "Admin"), new("nombre", "Admin ejecutor")
             ], "Test"));
-            Controller = new AdminController(users.Object, Auditoria.Object, Db)
+            Controller = new AdminController(users.Object, Auditoria.Object, Db, new UnitOfWork(Db))
             {
                 ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = principal } }
             };

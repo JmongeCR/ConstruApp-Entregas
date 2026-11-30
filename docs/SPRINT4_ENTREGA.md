@@ -102,7 +102,7 @@ La fábrica de contexto para herramientas de diseño no requiere claves de JWT, 
 - Publicación completa de Release aprobada, con aplicación y recursos web incluidos. Modelo EF sin cambios pendientes de migración.
 - Migración Sprint4Mensajeria generada para conservar por usuario el archivado y la prioridad de cada conversación.
 - CAPP-58 revalida las cuentas autenticadas antes de autorización: una desactivación corta la sesión y los cambios de rol o permisos sustituyen los claims del JWT para la solicitud actual.
-- El widget de mensajería y los contratos API modificados pasan ESLint; el build de producción finaliza correctamente. El lint global conserva 179 diagnósticos de deuda previa distribuidos en el frontend, ocho de ellos en secciones anteriores de AdminPanel; no se declaran resueltos en esta entrega.
+- El widget de mensajería y los contratos API propios pasan ESLint; el build de producción finaliza correctamente. El lint global conserva deuda previa y diagnósticos adicionales en los componentes incorporados desde `main`; no se declaran resueltos en esta entrega.
 - Las dependencias auditadas quedaron sin vulnerabilidades conocidas: se actualizó MailKit a 4.18.2, se fijó System.Security.Cryptography.Pkcs 10.0.15 y se eliminó la referencia obsoleta a SignalR 1.2.11. `npm audit` quedó en 0 vulnerabilidades. El build web conserva únicamente advertencias por tamaño de algunos paquetes.
 
 Las evidencias locales del curso están en `outputs/Sprint4-Implementacion`. Contienen datos ficticios y distinguen las verificaciones repetidas el 30 de noviembre de 2026 de evidencias históricas. Quedan pendientes la revisión humana del código, UAT, despliegue compartido y la confirmación/integración real de ONVO para CAPP-50.

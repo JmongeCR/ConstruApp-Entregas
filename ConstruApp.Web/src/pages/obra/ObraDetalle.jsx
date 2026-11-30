@@ -13,6 +13,7 @@ import ArrowBackIcon         from '@mui/icons-material/ArrowBack';
 import AddIcon               from '@mui/icons-material/Add';
 import DeleteIcon            from '@mui/icons-material/Delete';
 import CheckCircleIcon       from '@mui/icons-material/CheckCircle';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
 import PeopleIcon            from '@mui/icons-material/People';
 import TimelineIcon          from '@mui/icons-material/Timeline';
 import PhotoLibraryIcon      from '@mui/icons-material/PhotoLibrary';
@@ -1558,7 +1559,9 @@ export default function ObraDetalle() {
   const [propActiva,  setPropActiva]  = useState(null);
   const [loading,     setLoading]     = useState(true);
   const [tab,         setTab]         = useState(0);
-  const [finDialog,   setFinDialog]   = useState(false);
+  const [finDialog,      setFinDialog]      = useState(false);
+  const [aprobarDialog,  setAprobarDialog]  = useState(false);
+  const [aprobando,      setAprobando]      = useState(false);
   const [finalizando, setFinalizando] = useState(false);
   const [toast,       setToast]       = useState({ open: false, msg: '', severity: 'success' });
   const notify = (msg, severity = 'success') => setToast({ open: true, msg, severity });
@@ -1585,6 +1588,17 @@ export default function ObraDetalle() {
       notify('🎉 ¡Obra finalizada!');
     } catch (e) { notify(e.response?.data?.message || 'Error.', 'error'); }
     finally { setFinalizando(false); }
+  };
+
+  const handleAprobarEntrega = async () => {
+    setAprobando(true);
+    try {
+      await proyectosApi.cambiarEstado(proyectoId, 'Completado');
+      await cargarProyecto();
+      setAprobarDialog(false);
+      notify('Entrega aprobada. ¡El proyecto ha sido marcado como completado!');
+    } catch (e) { notify(e.response?.data?.message || 'Error al aprobar.', 'error'); }
+    finally { setAprobando(false); }
   };
 
   if (loading) return <LinearProgress />;
@@ -1681,6 +1695,13 @@ export default function ObraDetalle() {
                   Finalizar obra
                 </Button>
               )}
+              {esCliente && proyecto.estado === 'EnCurso' && (
+                <Button variant="contained" size="small" startIcon={<CheckCircleOutlineIcon sx={{ fontSize: 14 }} />}
+                  onClick={() => setAprobarDialog(true)}
+                  sx={{ bgcolor: '#059669', '&:hover': { bgcolor: '#047857' }, fontWeight: 700, fontSize: 12.5 }}>
+                  Aprobar entrega
+                </Button>
+              )}
             </Box>
           </Box>
 
@@ -1735,6 +1756,24 @@ export default function ObraDetalle() {
           <Button variant="contained" onClick={handleFinalizar} disabled={finalizando} startIcon={<FlagIcon />}
             sx={{ bgcolor: ACCENT, '&:hover': { bgcolor: '#1D4ED8' } }}>
             {finalizando ? 'Finalizando…' : 'Sí, finalizar'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Dialog aprobar entrega (cliente) */}
+      <Dialog open={aprobarDialog} onClose={() => setAprobarDialog(false)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 800 }}>¿Aprobar la entrega?</DialogTitle>
+        <DialogContent>
+          <Typography color="text.secondary">
+            Estás confirmando que el trabajo fue completado a tu satisfacción. El proyecto quedará marcado como <strong>Completado</strong> y podrás calificar al constructor.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setAprobarDialog(false)}>Cancelar</Button>
+          <Button variant="contained" onClick={handleAprobarEntrega} disabled={aprobando}
+            startIcon={<CheckCircleOutlineIcon />}
+            sx={{ bgcolor: '#059669', '&:hover': { bgcolor: '#047857' } }}>
+            {aprobando ? 'Aprobando…' : 'Sí, aprobar entrega'}
           </Button>
         </DialogActions>
       </Dialog>

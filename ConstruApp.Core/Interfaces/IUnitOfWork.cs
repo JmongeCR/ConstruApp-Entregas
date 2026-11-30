@@ -39,9 +39,12 @@ public interface IUnitOfWork : IDisposable
     IRepository<EmailLog>                 EmailLogs             { get; }
 
     IRepository<FavoritoProveedor>          FavoritosProveedor     { get; }
-    IRepository<PreferenciasUsuario> PreferenciasUsuarios { get; }
-    IRepository<CategoriaObra> CategoriasObra { get; }
-
+    IRepository<PreferenciasUsuario>       PreferenciasUsuarios    { get; }
+    IRepository<CategoriaObra>             CategoriasObra          { get; }
+    IRepository<SolicitudRetiro>            SolicitudesRetiro      { get; }
+    IRepository<Disputa>                    Disputas               { get; }
+    IRepository<ConversacionPreferencia>    ConversacionPreferencias { get; }
+    IRepository<TerminosCondiciones>        TerminosCondiciones      { get; }
     Task GuardarCotizacionConVersionAsync(CotizacionIA cotizacion);
     Task GuardarCotizacionesConVersionAsync(IReadOnlyList<CotizacionIA> cotizaciones);
     Task<int> SaveChangesAsync();

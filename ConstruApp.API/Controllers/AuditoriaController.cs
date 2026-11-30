@@ -40,6 +40,23 @@ public sealed class AuditoriaController(AppDbContext db) : ControllerBase
     public async Task<IActionResult> Acciones(CancellationToken ct) => Ok(await db.AuditoriaLogs.AsNoTracking()
         .Select(x => x.Accion).Distinct().OrderBy(x => x).ToListAsync(ct));
 
+    [HttpGet("resumen")]
+    public async Task<IActionResult> Resumen(CancellationToken ct)
+    {
+        var hoy = DateTime.UtcNow.Date;
+        var query = db.AuditoriaLogs.AsNoTracking();
+        var total = await query.CountAsync(ct);
+        var registrosHoy = await query.CountAsync(x => x.Fecha >= hoy, ct);
+        var porModulo = await query.GroupBy(x => x.Modulo)
+            .Select(g => new { modulo = g.Key, cantidad = g.Count() })
+            .OrderByDescending(x => x.cantidad).ToListAsync(ct);
+        return Ok(new { total, hoy = registrosHoy, porModulo });
+    }
+
+    [HttpGet("usuario/{id:int}")]
+    public Task<IActionResult> PorUsuario(int id, [FromQuery] AuditoriaFiltro filtro, CancellationToken ct) =>
+        Logs(filtro with { UsuarioId = id }, ct);
+
     [HttpGet("exportar")]
     public async Task<IActionResult> Exportar([FromQuery] AuditoriaFiltro filtro, CancellationToken ct)
     {
@@ -72,6 +89,8 @@ public sealed class AuditoriaController(AppDbContext db) : ControllerBase
             query = query.Where(x => x.Modulo == filtro.Modulo.Trim());
         if (!string.IsNullOrWhiteSpace(filtro.Accion))
             query = query.Where(x => x.Accion == filtro.Accion.Trim());
+        if (filtro.UsuarioId.HasValue)
+            query = query.Where(x => x.UsuarioId == filtro.UsuarioId.Value);
         if (filtro.Desde.HasValue)
             query = query.Where(x => x.Fecha >= filtro.Desde.Value.ToUniversalTime());
         if (filtro.Hasta.HasValue)
@@ -101,4 +120,5 @@ public sealed record AuditoriaFiltro(
     DateTime? Desde = null,
     DateTime? Hasta = null,
     int Page = 1,
-    int Limit = 50);
+    int Limit = 50,
+    int? UsuarioId = null);

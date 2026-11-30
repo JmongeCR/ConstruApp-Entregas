@@ -2,6 +2,7 @@ using System.Security.Claims;
 using ConstruApp.API.Services;
 using ConstruApp.Core.Entities;
 using ConstruApp.Core.Enums;
+using ConstruApp.Core.Interfaces;
 using ConstruApp.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -18,12 +19,15 @@ public class AdminController : ControllerBase
     private readonly UserManager<Usuario> _userManager;
     private readonly IAuditoriaService   _auditoria;
     private readonly AppDbContext        _db;
+    private readonly IUnitOfWork         _uow;
 
-    public AdminController(UserManager<Usuario> userManager, IAuditoriaService auditoria, AppDbContext db)
+    public AdminController(UserManager<Usuario> userManager, IAuditoriaService auditoria,
+        AppDbContext db, IUnitOfWork uow)
     {
         _userManager = userManager;
         _auditoria   = auditoria;
         _db          = db;
+        _uow         = uow;
     }
 
     // GET api/admin/stats
@@ -231,6 +235,73 @@ public class AdminController : ControllerBase
             HttpContext.Connection.RemoteIpAddress?.ToString());
 
         return Ok(new { message = "Rol actualizado.", rol = rol.ToString() });
+    }
+
+    // ── Reportes ──────────────────────────────────────────────────────────────
+
+    // GET api/admin/reportes/proyectos?periodo=30
+    [HttpGet("reportes/proyectos")]
+    public async Task<IActionResult> ReporteProyectos([FromQuery] int periodo = 30)
+    {
+        var desde = DateTime.UtcNow.AddDays(-periodo);
+        var todos = await _uow.Proyectos.FindAsync(_ => true);
+
+        var activos   = todos.Count(p => p.Estado == EstadoProyecto.EnCurso);
+        var cerrados  = todos.Count(p => p.Estado == EstadoProyecto.Completado || p.Estado == EstadoProyecto.Cancelado);
+        var publicados = todos.Count(p => p.Estado == EstadoProyecto.Publicado || p.Estado == EstadoProyecto.EnPropuestas);
+        var total     = todos.Count();
+
+        var porEstado = new[]
+        {
+            new { estado = "En Curso",    cantidad = activos },
+            new { estado = "Completados", cantidad = todos.Count(p => p.Estado == EstadoProyecto.Completado) },
+            new { estado = "Cancelados",  cantidad = todos.Count(p => p.Estado == EstadoProyecto.Cancelado) },
+            new { estado = "Publicados",  cantidad = publicados },
+            new { estado = "Borradores",  cantidad = todos.Count(p => p.Estado == EstadoProyecto.Borrador) },
+        };
+
+        var recientes = todos
+            .Where(p => p.FechaPublicacion >= desde)
+            .OrderByDescending(p => p.FechaPublicacion)
+            .Take(20)
+            .Select(p => new { p.Id, p.Titulo, estado = p.Estado.ToString(), fechaCreacion = p.FechaPublicacion })
+            .ToList();
+
+        return Ok(new { periodo, total, activos, cerrados, porEstado, recientes });
+    }
+
+    // GET api/admin/reportes/facturacion?periodo=30
+    [HttpGet("reportes/facturacion")]
+    public async Task<IActionResult> ReporteFacturacion([FromQuery] int periodo = 30)
+    {
+        var desde    = DateTime.UtcNow.AddDays(-periodo);
+        var facturas = await _uow.Facturas.FindAsync(f => f.FechaEmision >= desde);
+        var proyectos = await _uow.Proyectos.FindAsync(_ => true);
+        var pMap     = proyectos.ToDictionary(p => p.Id, p => p.Titulo);
+
+        var totalFacturado = facturas.Sum(f => f.MontoTotal);
+        var totalCobrado   = facturas.Sum(f => f.MontoPagado);
+        var totalPendiente = totalFacturado - totalCobrado;
+
+        var desglose = facturas
+            .GroupBy(f => f.ProyectoId)
+            .Select(g => new
+            {
+                proyectoId     = g.Key,
+                tituloProyecto = pMap.GetValueOrDefault(g.Key, $"Proyecto #{g.Key}"),
+                facturado      = g.Sum(f => f.MontoTotal),
+                cobrado        = g.Sum(f => f.MontoPagado),
+                pendiente      = g.Sum(f => f.MontoTotal - f.MontoPagado),
+                cantidad       = g.Count(),
+            })
+            .OrderByDescending(x => x.facturado)
+            .ToList();
+
+        return Ok(new
+        {
+            periodo, totalFacturado, totalCobrado, totalPendiente,
+            facturas = facturas.Count(), desglose
+        });
     }
 }
 

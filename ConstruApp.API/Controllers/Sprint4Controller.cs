@@ -1,5 +1,8 @@
 using System.Text;
+using System.Security.Claims;
 using ConstruApp.API.Services;
+using ConstruApp.Core.Enums;
+using ConstruApp.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -82,7 +85,7 @@ public sealed class Sprint4Controller(Sprint4Service s) : ControllerBase
 }
 
 [ApiController, Authorize, Route("api/calificaciones"), ServiceFilter(typeof(Sprint4ExceptionFilter))]
-public sealed class CalificacionesController(Sprint4Service s) : ControllerBase
+public sealed class CalificacionesController(Sprint4Service s, AppDbContext db) : ControllerBase
 {
     [HttpGet] public Task<object> Listar() => s.Calificaciones(User);
     [HttpGet("usuario/{id:int}")] public Task<object> Usuario(int id) => s.Calificaciones(User, id);
@@ -91,4 +94,45 @@ public sealed class CalificacionesController(Sprint4Service s) : ControllerBase
     [HttpPost] public Task<object> Crear(CalificacionRequest r) => s.Calificar(User, r);
     [HttpPut("{id:int}")] public Task<object> Editar(int id, EditarCalificacionRequest r) => s.EditarCalificacion(User, id, r);
     [HttpPost("{id:int}/respuesta")] public Task<object> Responder(int id, RespuestaResenaRequest r) => s.ResponderResena(User, id, r);
+
+    [HttpGet("mi-panel"), Authorize(Roles = "Constructor")]
+    public async Task<IActionResult> MiPanel(CancellationToken ct)
+    {
+        var uid = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var calificaciones = await db.Calificaciones.AsNoTracking()
+            .Where(c => c.EvaluadoId == uid && !c.EsEvaluacionCliente)
+            .OrderByDescending(c => c.Fecha).ToListAsync(ct);
+        if (calificaciones.Count == 0)
+            return Ok(new { sinDatos = true, totalEvaluaciones = 0 });
+
+        var idsProyecto = calificaciones.Select(c => c.ProyectoId).Distinct().ToArray();
+        var proyectos = await db.Proyectos.AsNoTracking().Where(p => idsProyecto.Contains(p.Id))
+            .Select(p => new { p.Id, p.Titulo, p.Estado }).ToDictionaryAsync(p => p.Id, ct);
+        var idsEvaluador = calificaciones.Select(c => c.EvaluadorId).Distinct().ToArray();
+        var evaluadores = await db.Users.AsNoTracking().Where(u => idsEvaluador.Contains(u.Id))
+            .Select(u => new { u.Id, u.Nombre }).ToDictionaryAsync(u => u.Id, u => u.Nombre, ct);
+        var distribucion = Enumerable.Range(1, 5)
+            .Select(n => new { puntuacion = n, cantidad = calificaciones.Count(c => c.Puntuacion == n) });
+        var tendenciaMensual = calificaciones.GroupBy(c => new { c.Fecha.Year, c.Fecha.Month })
+            .OrderBy(g => g.Key.Year).ThenBy(g => g.Key.Month)
+            .Select(g => new { mes = $"{g.Key.Year}-{g.Key.Month:D2}", promedio = Math.Round(g.Average(c => c.Puntuacion), 2), cantidad = g.Count() });
+        var resenas = calificaciones.Take(20).Select(c => new
+        {
+            c.Id, c.ProyectoId,
+            tituloProyecto = proyectos.GetValueOrDefault(c.ProyectoId)?.Titulo ?? $"Proyecto #{c.ProyectoId}",
+            nombreEvaluador = evaluadores.GetValueOrDefault(c.EvaluadorId, "Cliente"),
+            c.Puntuacion, c.Comentario, c.Fecha
+        });
+        return Ok(new
+        {
+            sinDatos = false,
+            promedio = Math.Round(calificaciones.Average(c => c.Puntuacion), 2),
+            totalEvaluaciones = calificaciones.Count,
+            proyectosCalificados = idsProyecto.Length,
+            proyectosCompletados = proyectos.Values.Count(p => p.Estado == EstadoProyecto.Completado),
+            distribucion,
+            tendenciaMensual,
+            resenas
+        });
+    }
 }

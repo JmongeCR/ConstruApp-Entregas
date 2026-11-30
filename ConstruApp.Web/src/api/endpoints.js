@@ -170,8 +170,27 @@ export const calificacionesApi = {
   getAll:        ()     => api.get('/calificaciones'),
   getByUsuario:  (uid)  => api.get(`/calificaciones/usuario/${uid}`),
   getByProyecto: (pid)  => api.get(`/calificaciones/proyecto/${pid}`),
+  miPanel:       ()     => api.get('/calificaciones/mi-panel'),
   create:        (data) => api.post('/calificaciones', data),
   delete:        (id)   => api.delete(`/calificaciones/${id}`),
+};
+
+// ── Retiros ───────────────────────────────────────────────────────────────────
+export const retirosApi = {
+  balance:       ()            => api.get('/retiros/balance'),
+  getHistorial:  ()            => api.get('/retiros'),
+  solicitar:     (data)        => api.post('/retiros', data),
+  adminGetAll:   (estado)      => api.get('/retiros/admin', { params: { estado } }),
+  cambiarEstado: (id, data)    => api.put(`/retiros/${id}/estado`, data),
+};
+
+// ── Disputas ──────────────────────────────────────────────────────────────────
+export const disputasApi = {
+  getAll:    ()            => api.get('/disputas'),
+  getById:   (id)          => api.get(`/disputas/${id}`),
+  abrir:     (data)        => api.post('/disputas', data),
+  responder: (id, data)    => api.put(`/disputas/${id}/respuesta`, data),
+  resolver:  (id, data)    => api.put(`/disputas/${id}/resolver`, data),
 };
 
 // ── Mensajes / Chat ───────────────────────────────────────────────────────────
@@ -188,6 +207,9 @@ export const mensajesApi = {
   sendChat:         (pid, data)     => api.post(`/mensajes/proyecto/${pid}/chat`, data),
   getByPropuesta:   (pid)           => api.get(`/mensajes/propuesta/${pid}`),
   send:             (data)          => api.post('/mensajes', data),
+  // Preferencias de conversación
+  getPreferencias:  ()              => api.get('/mensajes/preferencias'),
+  setPreferencia:   (pid, data)     => api.put(`/mensajes/preferencias/${pid}`, data),
 };
 
 // ── Documentos ────────────────────────────────────────────────────────────────
@@ -279,6 +301,9 @@ export const adminApi = {
   getSolicitudes:         ()                => api.get('/admin/solicitudes'),
   aprobarSolicitud:       (id, rol)         => api.post(`/admin/solicitudes/${id}/aprobar`, { rol }),
   rechazarSolicitud:      (id, motivo)      => api.post(`/admin/solicitudes/${id}/rechazar`, { motivo }),
+  // Reportes
+  reporteProyectos:       (periodo = 30)    => api.get('/admin/reportes/proyectos', { params: { periodo } }),
+  reporteFacturacion:     (periodo = 30)    => api.get('/admin/reportes/facturacion', { params: { periodo } }),
 };
 
 // ── Empresa (dueño/admin de constructora) ─────────────────────────────────────
@@ -449,4 +474,11 @@ export const perfilesFerreteriaApi = {
   getMio:  ()         => api.get('/perfiles/proveedor/mio'),
   create:  (data)     => api.post('/perfiles/proveedor', data),
   update:  (id, data) => api.put(`/perfiles/proveedor/${id}`, data),
+};
+
+export const terminosApi = {
+  getVigente: ()     => api.get('/terminos/vigente'),
+  getAll:     ()     => api.get('/terminos'),
+  crear:      (data) => api.post('/terminos', data),
+  eliminar:   (id)   => api.delete(`/terminos/${id}`),
 };

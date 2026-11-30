@@ -13,6 +13,7 @@ Este directorio documenta el cierre técnico local. No prueba aceptación humana
 - Seguridad npm: 0 vulnerabilidades después de `npm audit fix` sin `--force`.
 - Formato Git: `git diff --check` sin errores.
 - Migraciones nuevas: `Sprint4Cesar`, `Sprint4Mensajeria` y `OnvoMarketplaceConnectedAccounts` presentes en código, todavía no aplicadas en Azure.
+- Integración de equipo: la rama incorpora `origin/main` hasta `5e98743`; el snapshot de EF combina las migraciones de César y Josué sin cambios pendientes de modelo.
 
 ## Evidencia histórica no repetida en este corte
 

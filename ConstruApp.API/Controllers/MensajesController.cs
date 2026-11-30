@@ -152,6 +152,22 @@ public sealed class MensajesController(AppDbContext db, IAuditoriaService audito
         return Ok(new { estado.Archivada, estado.Prioritaria, estado.FechaActualizacion });
     }
 
+    // Alias conservado para la bandeja incorporada en main.
+    [HttpGet("preferencias")]
+    public async Task<IActionResult> Preferencias(CancellationToken ct)
+    {
+        var uid = UsuarioId();
+        return Ok(await db.EstadosConversacionUsuario.AsNoTracking()
+            .Where(x => x.UsuarioId == uid)
+            .Select(x => new { x.ProyectoId, x.Archivada, x.Prioritaria })
+            .ToListAsync(ct));
+    }
+
+    [HttpPut("preferencias/{proyectoId:int}")]
+    public Task<IActionResult> GuardarPreferencias(int proyectoId,
+        [FromBody] EstadoConversacionRequest request, CancellationToken ct) =>
+        EstadoConversacion(proyectoId, request, ct);
+
     // Contrato utilizado por la pestaña de chat dentro del detalle de obra.
     [HttpGet("proyecto/{proyectoId:int}/chat")]
     public Task<IActionResult> GetChatProyecto(int proyectoId, CancellationToken ct) =>
@@ -160,6 +176,32 @@ public sealed class MensajesController(AppDbContext db, IAuditoriaService audito
     [HttpPost("proyecto/{proyectoId:int}/chat")]
     public Task<IActionResult> SendChatProyecto(int proyectoId, [FromBody] EnviarMensajeRequest request,
         CancellationToken ct) => Enviar(proyectoId, "General", request, ct);
+
+    [HttpGet("propuesta/{propuestaId:int}")]
+    public async Task<IActionResult> GetByPropuesta(int propuestaId, CancellationToken ct)
+    {
+        var proyectoId = await db.Propuestas.AsNoTracking()
+            .Where(x => x.Id == propuestaId).Select(x => (int?)x.ProyectoId).SingleOrDefaultAsync(ct);
+        if (!proyectoId.HasValue) return NotFound();
+        if (!await PuedeParticipar(proyectoId.Value, ct)) return Forbid();
+        return Ok(await db.Mensajes.AsNoTracking()
+            .Where(x => x.PropuestaId == propuestaId)
+            .OrderBy(x => x.FechaEnvio).ThenBy(x => x.Id)
+            .Select(x => new
+            {
+                x.Id, x.ProyectoId, x.PropuestaId, x.RemitenteId, x.DestinatarioId,
+                x.Contenido, x.AdjuntoUrl, x.AdjuntoNombre, x.Canal, x.Leido, x.FechaEnvio,
+                remitenteNombre = x.Remitente.Nombre
+            }).ToListAsync(ct));
+    }
+
+    [HttpPost]
+    public Task<IActionResult> Send([FromBody] EnviarMensajeRequest request, CancellationToken ct)
+    {
+        if (request.ProyectoId is null or <= 0)
+            return Task.FromResult<IActionResult>(BadRequest(new { message = "ProyectoId es obligatorio." }));
+        return Enviar(request.ProyectoId.Value, request.Canal ?? "General", request, ct);
+    }
 
     private async Task<IActionResult> Enviar(int proyectoId, string canal, EnviarMensajeRequest request,
         CancellationToken ct)
@@ -286,5 +328,6 @@ public sealed class MensajesController(AppDbContext db, IAuditoriaService audito
     private int UsuarioId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 }
 
-public sealed record EnviarMensajeRequest(string? Contenido, string? AdjuntoUrl = null, string? AdjuntoNombre = null);
+public sealed record EnviarMensajeRequest(string? Contenido, string? AdjuntoUrl = null,
+    string? AdjuntoNombre = null, int? ProyectoId = null, string? Canal = null);
 public sealed record EstadoConversacionRequest(bool? Archivada = null, bool? Prioritaria = null);

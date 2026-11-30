@@ -74,6 +74,10 @@ const PerfilesFerreteria = lazy(() => import('./pages/perfiles/PerfilesFerreteri
 const ExplorarConstructores = lazy(() => import('./pages/publico/ExplorarConstructores'));
 const AceptarInvitacion  = lazy(() => import('./pages/invitacion/AceptarInvitacion'));
 const ActivarCuenta      = lazy(() => import('./pages/invitacion/ActivarCuenta'));
+const BandejaMensajes    = lazy(() => import('./pages/mensajes/BandejaMensajes'));
+const PanelReputacion    = lazy(() => import('./pages/calificaciones/PanelReputacion'));
+const BalanceRetiros     = lazy(() => import('./pages/facturacion/BalanceRetiros'));
+const Disputas           = lazy(() => import('./pages/facturacion/Disputas'));
 
 // Auth pages (NOT lazy — tiny and always needed)
 import Login          from './pages/auth/Login';
@@ -333,7 +337,9 @@ function AppRoutes() {
         <Route path="/perfil"                  element={<MiPerfil />} />
         <Route path="/configuracion"           element={<Configuracion />} />
         <Route path="/notificaciones"          element={<Notificaciones />} />
+        <Route path="/mensajes"                element={<Suspense fallback={<PageLoader />}><BandejaMensajes /></Suspense>} />
         <Route path="/calificaciones"          element={<Calificaciones />} />
+        <Route path="/reputacion"              element={<Suspense fallback={<PageLoader />}><PanelReputacion /></Suspense>} />
 
         {/* Admin */}
         <Route path="/admin"                   element={<RoleGuard roles={['Admin']}><AdminPanel /></RoleGuard>} />
@@ -376,6 +382,8 @@ function AppRoutes() {
         <Route path="/facturacion"             element={<Facturacion />} />
         <Route path="/facturacion/nueva"       element={<FacturaNueva />} />
         <Route path="/facturacion/:id"         element={<FacturaDetalle />} />
+        <Route path="/balance"                 element={<RoleGuard roles={['Constructor','Admin']}><Suspense fallback={<PageLoader />}><BalanceRetiros /></Suspense></RoleGuard>} />
+        <Route path="/disputas"                element={<Suspense fallback={<PageLoader />}><Disputas /></Suspense>} />
         <Route path="/explorar/constructores"  element={<ExplorarConstructores />} />
 
       </Route>

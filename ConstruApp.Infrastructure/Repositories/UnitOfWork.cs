@@ -44,6 +44,10 @@ public class UnitOfWork : IUnitOfWork
     public IRepository<Notificacion>            Notificaciones        { get; }
     public IRepository<EmailLog>                EmailLogs             { get; }
     public IRepository<FavoritoProveedor>       FavoritosProveedor    { get; }
+    public IRepository<SolicitudRetiro>         SolicitudesRetiro     { get; }
+    public IRepository<Disputa>                 Disputas              { get; }
+    public IRepository<ConversacionPreferencia> ConversacionPreferencias { get; }
+    public IRepository<TerminosCondiciones>     TerminosCondiciones      { get; }
 
     public IRepository<PreferenciasUsuario> PreferenciasUsuarios { get; }
     public IRepository<CategoriaObra> CategoriasObra { get; }
@@ -87,6 +91,10 @@ public class UnitOfWork : IUnitOfWork
         Notificaciones        = new Repository<Notificacion>(context);
         EmailLogs             = new Repository<EmailLog>(context);
         FavoritosProveedor    = new Repository<FavoritoProveedor>(context);
+        SolicitudesRetiro       = new Repository<SolicitudRetiro>(context);
+        Disputas                = new Repository<Disputa>(context);
+        ConversacionPreferencias = new Repository<ConversacionPreferencia>(context);
+        TerminosCondiciones      = new Repository<TerminosCondiciones>(context);
     }
 
     public async Task GuardarCotizacionConVersionAsync(CotizacionIA cotizacion)
