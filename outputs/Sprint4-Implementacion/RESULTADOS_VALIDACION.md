@@ -10,12 +10,24 @@ Fecha: 30 de noviembre de 2026.
 | Auditoría NuGet | Aprobado | El proyecto de pruebas y sus transitivas no reportan paquetes vulnerables. |
 | Auditoría npm | Aprobado | 0 vulnerabilidades tras una corrección compatible, sin actualización forzada de versión mayor. |
 | Integridad de diff | Aprobado | `git diff --check` sin espacios inválidos ni marcadores de conflicto. |
-| Migración en base aislada | No repetido | No hay SQL Server LocalDB/Express en esta máquina. Se conserva la evidencia histórica, pero no se sustituye por una afirmación nueva. |
+| Migración desde cero | Aprobado | 18 migraciones aplicadas en una base Azure SQL temporal vacía; 57 tablas y ocho objetos principales de Sprint 4 verificados. |
+| Actualización con datos | Aprobado | Restauración de `ConstruAppDB` actualizada de 10 a 20 entradas de historial; 26 usuarios, 23 proyectos y 4 portafolios preservados. |
 | Modelo EF integrado | Aprobado | `has-pending-model-changes` confirmó que no hay cambios de modelo fuera de las migraciones después de integrar `origin/main`. |
-| Azure SQL | Pendiente | No se aplicaron migraciones ni se modificaron datos compartidos. |
+| Azure SQL | Aprobado | Migraciones aplicadas a `ConstruAppDB`; 20 entradas de historial, datos preservados, cero JSON inválidos, duplicados o violaciones de restricciones. |
 | ONVO real | Pendiente | No se configuraron secretos ni se hicieron cobros, retenciones o transferencias. |
 
 El build integrado transforma 1.901 módulos. El lint global no es criterio verde todavía: conserva deuda histórica y diagnósticos en componentes traídos desde `main`, aunque se corrigieron los errores de importación/identificadores que bloqueaban el build.
+
+## Despliegue Azure del 30 de noviembre de 2026
+
+- Se creó y verificó `ConstruAppDB-PreSprint4-20261130` antes de producción.
+- La restauración conservó 26 usuarios, 23 proyectos, 4 portafolios y las 10 migraciones previas.
+- `ConstruAppDB` pasó de 10 a 20 entradas en `__EFMigrationsHistory`.
+- La última migración aplicada es `20261129043545_AddTerminosCondiciones`.
+- `DBCC CHECKCONSTRAINTS` no reportó violaciones.
+- La regla temporal de firewall `Codex-S4-20261130` fue retirada después de la verificación.
+- No se desplegó un binario de aplicación: el grupo de recursos `admin` no contiene Azure Web App ni Container App. El código quedó en el PR #20.
+- Quedan tres bases de ensayo pendientes de eliminación explícita: `ConstruAppDB-S4-UAT-20261130`, `ConstruAppDB-S4-MigrationTest-20261130` y `ConstruAppDB-S4-MigrationTest-20261130-2`.
 
 ## Dependencias corregidas
 

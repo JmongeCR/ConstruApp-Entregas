@@ -12,8 +12,10 @@ Este directorio documenta el cierre técnico local. No prueba aceptación humana
 - Seguridad .NET: 0 paquetes vulnerables en la consulta actual de NuGet.
 - Seguridad npm: 0 vulnerabilidades después de `npm audit fix` sin `--force`.
 - Formato Git: `git diff --check` sin errores.
-- Migraciones nuevas: `Sprint4Cesar`, `Sprint4Mensajeria` y `OnvoMarketplaceConnectedAccounts` presentes en código, todavía no aplicadas en Azure.
+- Migraciones: cadena completa validada en base vacía, actualización validada sobre restauración con datos y aplicada en `ConstruAppDB` el 30 de noviembre de 2026.
 - Integración de equipo: la rama incorpora `origin/main` hasta `5e98743`; el snapshot de EF combina las migraciones de César y Josué sin cambios pendientes de modelo.
+- Respaldo previo: `ConstruAppDB-PreSprint4-20261130`, restaurado y verificado con 26 usuarios, 23 proyectos, 4 portafolios y 10 migraciones anteriores al despliegue.
+- Publicación: rama `feature/sprint4-cesar` y PR #20 en GitHub. No existe Web App ni Container App en el grupo `admin`; el despliegue de aplicación no tiene un destino Azure configurado.
 
 ## Evidencia histórica no repetida en este corte
 
