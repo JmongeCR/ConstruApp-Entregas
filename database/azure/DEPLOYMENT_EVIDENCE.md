@@ -47,4 +47,5 @@ Los integrantes reciben el acceso mediante el grupo de Microsoft Entra `ConstruA
 - Última migración: `20261129043545_AddTerminosCondiciones`.
 - `DBCC CHECKCONSTRAINTS`: sin violaciones reportadas.
 - Regla temporal de firewall retirada al terminar.
+- Bases temporales de ensayo eliminadas tras la validación; se conserva `ConstruAppDB-PreSprint4-20261130` como respaldo.
 - No existe Azure Web App ni Container App en el grupo `admin`; esta actualización cubre Azure SQL, no publicación de binario.

@@ -27,7 +27,7 @@ El build integrado transforma 1.901 módulos. El lint global no es criterio verd
 - `DBCC CHECKCONSTRAINTS` no reportó violaciones.
 - La regla temporal de firewall `Codex-S4-20261130` fue retirada después de la verificación.
 - No se desplegó un binario de aplicación: el grupo de recursos `admin` no contiene Azure Web App ni Container App. El código quedó en el PR #20.
-- Quedan tres bases de ensayo pendientes de eliminación explícita: `ConstruAppDB-S4-UAT-20261130`, `ConstruAppDB-S4-MigrationTest-20261130` y `ConstruAppDB-S4-MigrationTest-20261130-2`.
+- Las tres bases de ensayo (`ConstruAppDB-S4-UAT-20261130`, `ConstruAppDB-S4-MigrationTest-20261130` y `ConstruAppDB-S4-MigrationTest-20261130-2`) fueron eliminadas tras autorización explícita. Se conservaron únicamente producción y el respaldo previo del Sprint 4.
 
 ## Dependencias corregidas
 
