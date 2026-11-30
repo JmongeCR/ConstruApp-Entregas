@@ -132,7 +132,7 @@ public class PropiedadesController : ControllerBase
 
     [HttpPost("{id:int}/fotos")]
     [RequestSizeLimit(MaxFotoBytes)]
-    public async Task<IActionResult> SubirFoto(int id, [FromForm] IFormFile archivo)
+    public async Task<IActionResult> SubirFoto(int id, IFormFile archivo)
     {
         var propiedad = await _uow.Propiedades.GetByIdAsync(id);
         if (propiedad is null) return NotFound();

@@ -8,6 +8,22 @@ public static class LoginHelper
 {
     public static void Login(IWebDriver driver, UserCredentials credentials)
     {
+        try
+        {
+            LoginOnce(driver, credentials);
+        }
+        catch (WebDriverTimeoutException) when (driver.Url.Contains("/login"))
+        {
+            // El ambiente UAT limita autenticación a cinco solicitudes por minuto.
+            // Esperar una ventana y reintentar una vez evita falsos negativos al correr
+            // toda la suite en serie sin desactivar el control de seguridad.
+            Thread.Sleep(TimeSpan.FromSeconds(61));
+            LoginOnce(driver, credentials);
+        }
+    }
+
+    private static void LoginOnce(IWebDriver driver, UserCredentials credentials)
+    {
         driver.Navigate().GoToUrl($"{TestSettings.Current.FrontendUrl}/login");
         var wait = new WebDriverWait(driver, TimeSpan.FromSeconds(15));
 

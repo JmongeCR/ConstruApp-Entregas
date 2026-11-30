@@ -2,11 +2,12 @@
 
 Fecha de corte: 30 de noviembre de 2026.
 
-Este directorio documenta el cierre técnico local. No prueba aceptación humana, despliegue en Azure ni movimiento real de fondos.
+Este directorio documenta el cierre técnico y la publicación UAT. No prueba aceptación humana ni movimiento real de fondos.
 
 ## Estado reproducible
 
-- Backend: 195 pruebas aprobadas, 0 fallidas y 0 omitidas.
+- Backend: 196 pruebas aprobadas, 0 fallidas y 0 omitidas.
+- E2E contra Azure UAT: 19 pruebas aprobadas, 0 fallidas y 0 omitidas, en 9 min 21 s. No sustituyen la aceptación UAT humana.
 - API: compilación correcta en .NET 10.
 - Frontend: build de producción correcto con Vite 8.4.0.
 - Seguridad .NET: 0 paquetes vulnerables en la consulta actual de NuGet.
@@ -15,7 +16,8 @@ Este directorio documenta el cierre técnico local. No prueba aceptación humana
 - Migraciones: cadena completa validada en base vacía, actualización validada sobre restauración con datos y aplicada en `ConstruAppDB` el 30 de noviembre de 2026.
 - Integración de equipo: la rama incorpora `origin/main` hasta `5e98743`; el snapshot de EF combina las migraciones de César y Josué sin cambios pendientes de modelo.
 - Respaldo previo: `ConstruAppDB-PreSprint4-20261130`, restaurado y verificado con 26 usuarios, 23 proyectos, 4 portafolios y 10 migraciones anteriores al despliegue.
-- Publicación: rama `feature/sprint4-cesar` y PR #20 en GitHub. No existe Web App ni Container App en el grupo `admin`; el despliegue de aplicación no tiene un destino Azure configurado.
+- Publicación: rama `feature/sprint4-cesar` y PR #20 en GitHub. API y frontend quedaron publicados juntos en `https://construapp-uat-cmuri.azurewebsites.net`, dentro del grupo `admin`.
+- Smoke técnico remoto: interfaz HTTP 200, `/api/health` HTTP 200 con base conectada y Swagger HTTP 200.
 
 ## Evidencia histórica no repetida en este corte
 

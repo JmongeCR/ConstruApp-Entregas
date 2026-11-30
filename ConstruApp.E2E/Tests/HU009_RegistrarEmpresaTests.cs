@@ -39,9 +39,9 @@ public class HU009_RegistrarEmpresaTests : E2ETestBase
             ", nombreInput);
             Thread.Sleep(300);
 
-            // Hacer clic en Registrar/Guardar empresa (el botón dice "Guardar cambios" o "Registrar empresa")
+            // Acción principal del perfil. Evitar el botón independiente de llaves ONVO.
             var saveBtn = Driver.FindElement(
-                By.XPath("//button[contains(.,'Registrar') or contains(.,'Actualizar') or contains(.,'Guardar')]"));
+                By.XPath("//button[contains(.,'Registrar empresa') or contains(.,'Actualizar empresa')]"));
             saveBtn.Click();
             Thread.Sleep(800);
 

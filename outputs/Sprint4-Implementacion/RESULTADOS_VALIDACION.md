@@ -4,7 +4,8 @@ Fecha: 30 de noviembre de 2026.
 
 | Control | Resultado | Evidencia resumida |
 | --- | --- | --- |
-| Pruebas backend | Aprobado | 195/195; 0 fallidas; 0 omitidas; duración aproximada 4 s. |
+| Pruebas backend | Aprobado | 196/196; 0 fallidas; 0 omitidas; duración aproximada 5 s. |
+| Pruebas E2E en Azure UAT | Aprobado | 19/19; 0 fallidas; 0 omitidas; 9 min 21 s. Automatización técnica, no aceptación UAT humana. |
 | Compilación API | Aprobado | .NET 10; 0 errores. Persisten advertencias de nulabilidad y variables sin uso anteriores al alcance. |
 | Build frontend | Aprobado | 1.901 módulos transformados; build de producción finalizado. |
 | Auditoría NuGet | Aprobado | El proyecto de pruebas y sus transitivas no reportan paquetes vulnerables. |
@@ -14,6 +15,7 @@ Fecha: 30 de noviembre de 2026.
 | Actualización con datos | Aprobado | Restauración de `ConstruAppDB` actualizada de 10 a 20 entradas de historial; 26 usuarios, 23 proyectos y 4 portafolios preservados. |
 | Modelo EF integrado | Aprobado | `has-pending-model-changes` confirmó que no hay cambios de modelo fuera de las migraciones después de integrar `origin/main`. |
 | Azure SQL | Aprobado | Migraciones aplicadas a `ConstruAppDB`; 20 entradas de historial, datos preservados, cero JSON inválidos, duplicados o violaciones de restricciones. |
+| Azure App Service | Aprobado | API y frontend publicados juntos; interfaz 200, health 200 con base conectada y Swagger 200. |
 | ONVO real | Pendiente | No se configuraron secretos ni se hicieron cobros, retenciones o transferencias. |
 
 El build integrado transforma 1.901 módulos. El lint global no es criterio verde todavía: conserva deuda histórica y diagnósticos en componentes traídos desde `main`, aunque se corrigieron los errores de importación/identificadores que bloqueaban el build.
@@ -26,7 +28,11 @@ El build integrado transforma 1.901 módulos. El lint global no es criterio verd
 - La última migración aplicada es `20261129043545_AddTerminosCondiciones`.
 - `DBCC CHECKCONSTRAINTS` no reportó violaciones.
 - La regla temporal de firewall `Codex-S4-20261130` fue retirada después de la verificación.
-- No se desplegó un binario de aplicación: el grupo de recursos `admin` no contiene Azure Web App ni Container App. El código quedó en el PR #20.
+- Se crearon el plan Linux F1 `asp-construapp-uat` y la Web App `construapp-uat-cmuri` en el grupo `admin`.
+- La Web App usa identidad administrada para `ConstruAppDB`; no almacena contraseña SQL. HTTPS, TLS 1.2, HTTP/2, FTPS deshabilitado y `/api/health` quedaron configurados.
+- El paquete publicado contiene API y frontend del mismo corte. La URL compartida es `https://construapp-uat-cmuri.azurewebsites.net`.
+- La verificación remota obtuvo HTTP 200 en la interfaz, en el health check con `db: connected` y en Swagger. Se corrigió el contrato multipart de `SubirFoto` que inicialmente impedía generar la especificación.
+- La regla temporal de firewall `CodexTemp_2026-11-30` fue retirada al terminar la configuración de identidad.
 - Las tres bases de ensayo (`ConstruAppDB-S4-UAT-20261130`, `ConstruAppDB-S4-MigrationTest-20261130` y `ConstruAppDB-S4-MigrationTest-20261130-2`) fueron eliminadas tras autorización explícita. Se conservaron únicamente producción y el respaldo previo del Sprint 4.
 
 ## Dependencias corregidas

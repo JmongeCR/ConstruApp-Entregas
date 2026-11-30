@@ -1,7 +1,8 @@
 using ConstruApp.E2E.Config;
 using ConstruApp.E2E.Helpers;
+using System.Net;
+using System.Net.Http.Json;
 using OpenQA.Selenium;
-using OpenQA.Selenium.Support.UI;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -55,52 +56,34 @@ public class RoleAccessMatrixTests : E2ETestBase
     public void MatrizCompleta_RolesYRutas()
     {
         var results = new List<(string role, string path, string expected, string actual, bool ok)>();
+        string? activeRole = null;
 
         foreach (var check in Matrix)
         {
-            // Limpiar sesión: navegar al app primero (Chrome 154 bloquea localStorage en about:blank),
-            // luego limpiar storage y recargar para resetear estado React en memoria.
-            try
+            // Autenticar una vez por rol. Repetir login por cada ruta dispara el
+            // rate limiting y convierte verificaciones de acceso en falsos negativos.
+            if (activeRole != check.Role)
             {
-                if (!Driver.Url.StartsWith("http://localhost"))
-                    Driver.Navigate().GoToUrl($"{TestSettings.Current.FrontendUrl}/login");
-                ((IJavaScriptExecutor)Driver).ExecuteScript("localStorage.clear(); sessionStorage.clear();");
-                // Forzar recarga para que React auth context re-lea localStorage vacío
                 Driver.Navigate().GoToUrl($"{TestSettings.Current.FrontendUrl}/login");
                 WaitHelper.WaitForPageLoad(Driver);
-            }
-            catch { }
+                ((IJavaScriptExecutor)Driver).ExecuteScript("localStorage.clear(); sessionStorage.clear();");
+                Driver.Navigate().GoToUrl($"{TestSettings.Current.FrontendUrl}/login");
 
-            // Login según rol
-            if (check.RequiresAuth && check.Role != "Anonymous")
-            {
-                var creds = check.Role switch
+                if (check.RequiresAuth && check.Role != "Anonymous")
                 {
-                    "Admin"       => Settings.Admin,
-                    "Cliente"     => Settings.Cliente,
-                    "Constructor" => Settings.Constructor,
-                    "Proveedor"   => Settings.Proveedor,
-                    _             => Settings.Cliente,
-                };
-
-                try
-                {
-                    LoginHelper.Login(Driver, creds);
-                    WaitHelper.WaitForPageLoad(Driver);
-                    // Esperar a que React almacene el JWT en localStorage antes de navegar
-                    new WebDriverWait(Driver, TimeSpan.FromSeconds(5)).Until(d =>
+                    var creds = check.Role switch
                     {
-                        try
-                        {
-                            var token = ((IJavaScriptExecutor)d).ExecuteScript(
-                                "return Object.values(localStorage).find(v => v && typeof v === 'string' && v.startsWith('ey'))");
-                            return token != null;
-                        }
-                        catch { return false; }
-                    });
-                    Thread.Sleep(500);
+                        "Admin"       => Settings.Admin,
+                        "Cliente"     => Settings.Cliente,
+                        "Constructor" => Settings.Constructor,
+                        "Proveedor"   => Settings.Proveedor,
+                        _             => Settings.Cliente,
+                    };
+                    LoginViaApi(creds);
                 }
-                catch { Thread.Sleep(1500); }
+
+                activeRole = check.Role;
+                Thread.Sleep(500);
             }
 
             // Navegar a la ruta
@@ -150,6 +133,43 @@ public class RoleAccessMatrixTests : E2ETestBase
                 $"  ✗ {f.role} en {f.path}: esperaba {f.expected}, obtuvo {f.actual}"));
             Assert.Fail($"Fallos en matriz de acceso:\n{msg}");
         }
+    }
+
+    private void LoginViaApi(UserCredentials credentials)
+    {
+        using var client = new HttpClient();
+
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var response = client.PostAsJsonAsync(
+                    $"{Settings.BackendUrl}/api/auth/login",
+                    new { email = credentials.Email, password = credentials.Password })
+                .GetAwaiter().GetResult();
+
+            if (response.StatusCode == HttpStatusCode.TooManyRequests && attempt == 0)
+            {
+                var delay = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(61);
+                Thread.Sleep(delay + TimeSpan.FromSeconds(1));
+                continue;
+            }
+
+            response.EnsureSuccessStatusCode();
+            var loginJson = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            using var document = System.Text.Json.JsonDocument.Parse(loginJson);
+            var token = document.RootElement.GetProperty("token").GetString()
+                ?? throw new InvalidOperationException("La respuesta de login no incluyó token.");
+
+            Driver.Navigate().GoToUrl($"{Settings.FrontendUrl}/login");
+            WaitHelper.WaitForPageLoad(Driver);
+            ((IJavaScriptExecutor)Driver).ExecuteScript(
+                "localStorage.setItem('token', arguments[0]); localStorage.setItem('usuario', arguments[1]);",
+                token, loginJson);
+            Driver.Navigate().GoToUrl($"{Settings.FrontendUrl}/");
+            WaitHelper.WaitForPageLoad(Driver);
+            return;
+        }
+
+        throw new InvalidOperationException("No fue posible autenticar el rol luego del reintento permitido.");
     }
 
     [Fact]
