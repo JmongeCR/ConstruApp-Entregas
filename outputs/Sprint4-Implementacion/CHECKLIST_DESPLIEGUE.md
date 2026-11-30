@@ -15,12 +15,13 @@
 - [x] Aplicar `Sprint4Cesar`.
 - [x] Aplicar `Sprint4Mensajeria`.
 - [x] Aplicar `OnvoMarketplaceConnectedAccounts`.
-- [ ] Publicar API y frontend del mismo commit.
+- [x] Publicar API y frontend del mismo corte.
 - [x] Verificar conectividad, historial e integridad de Azure SQL.
 
 ## Después
 
 - [ ] Ejecutar smoke tests de cliente, constructor, proveedor y administrador.
+- [x] Ejecutar smoke técnico de interfaz, health check con SQL y Swagger.
 - [ ] Confirmar auditoría, avisos y tareas periódicas.
 - [ ] Ejecutar UAT y registrar aceptación.
 - [x] Revisar la salida del despliegue sin exponer secretos ni datos sensibles.

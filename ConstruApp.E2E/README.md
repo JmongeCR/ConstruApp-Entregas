@@ -1,10 +1,10 @@
 # ConstruApp.E2E — Suite de Pruebas End-to-End
 
-Suite Selenium WebDriver + xUnit para el Sprint 2 de ConstruApp.
+Suite Selenium WebDriver + xUnit para validar los recorridos integrados de ConstruApp.
 
 ## Prerrequisitos
 
-- .NET 8 SDK
+- .NET 10 SDK
 - Google Chrome instalado
 - Frontend corriendo en `http://localhost:5173` (`npm run dev`)
 - Backend corriendo en `http://localhost:5115` (`dotnet run`)
@@ -48,8 +48,8 @@ dotnet test ConstruApp.E2E --filter "FullyQualifiedName~Navigation"
 
 ## Resultados
 
-- Screenshots: `bin/Debug/net8.0/TestResults/Screenshots/`
-- Reporte HTML: `bin/Debug/net8.0/TestResults/E2E_Report_*.html`
+- Screenshots: `bin/Debug/net10.0/TestResults/Screenshots/`
+- Reporte HTML: `bin/Debug/net10.0/TestResults/E2E_Report_*.html`
 
 ## Pruebas incluidas
 
@@ -66,7 +66,7 @@ dotnet test ConstruApp.E2E --filter "FullyQualifiedName~Navigation"
 | HU-011   | Cédula duplicada rechazada con mensaje              |
 | HU-011   | Desactivar colaborador → estado Inactivo            |
 | HU-011   | Nombre requerido                                    |
-| HU-014   | Crear proyecto + verificar en Mis Proyectos         |
+| HU-014   | Guardar borrador incompleto en Mis Proyectos        |
 | HU-014   | Publicar proyecto → estado Publicado                |
 | HU-014   | Transición inválida → rechazada (400/403)           |
 | Roles    | Matriz completa rol × ruta × resultado esperado     |
