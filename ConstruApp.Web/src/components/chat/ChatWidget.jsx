@@ -1,18 +1,21 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Box, Typography, IconButton, Badge, Avatar, Chip,
-  TextField, CircularProgress, Tooltip, Divider,
+  TextField, CircularProgress, Tooltip, MenuItem,
 } from '@mui/material';
 import ChatIcon             from '@mui/icons-material/Chat';
 import CloseIcon            from '@mui/icons-material/Close';
 import ArrowBackIcon        from '@mui/icons-material/ArrowBack';
 import SendIcon             from '@mui/icons-material/Send';
-import AttachFileIcon       from '@mui/icons-material/AttachFile';
 import PictureAsPdfIcon    from '@mui/icons-material/PictureAsPdf';
 import DownloadIcon        from '@mui/icons-material/Download';
 import TagIcon              from '@mui/icons-material/Tag';
 import FolderOpenIcon       from '@mui/icons-material/FolderOpen';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
+import StarIcon             from '@mui/icons-material/Star';
+import StarBorderIcon       from '@mui/icons-material/StarBorder';
+import ArchiveIcon          from '@mui/icons-material/Archive';
+import UnarchiveIcon        from '@mui/icons-material/Unarchive';
 import { mensajesApi }      from '../../api/endpoints';
 import { useAuth }          from '../../context/AuthContext';
 
@@ -83,7 +86,8 @@ function ChatBubble({ unread, onClick, isOpen }) {
 }
 
 // ── Conversation list ──────────────────────────────────────────────────────────
-function ConversationList({ conversations, loading, onSelect }) {
+function ConversationList({ conversations, loading, onSelect, archived, onArchivedChange,
+  projectFilter, onProjectFilterChange, onTogglePriority, onArchive }) {
   if (loading) {
     return (
       <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -92,21 +96,32 @@ function ConversationList({ conversations, loading, onSelect }) {
     );
   }
 
-  if (!conversations.length) {
-    return (
-      <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 3, gap: 1.5 }}>
-        <ChatIcon sx={{ fontSize: 40, color: '#CBD5E1' }} />
-        <Typography fontSize={13.5} color="text.secondary" textAlign="center">
-          No tienes conversaciones activas.
-          <br />Acepta o publica un proyecto para empezar.
-        </Typography>
-      </Box>
-    );
-  }
+  const visibles = projectFilter
+    ? conversations.filter(c => String(c.proyectoId) === String(projectFilter))
+    : conversations;
 
   return (
-    <Box sx={{ flex: 1, overflowY: 'auto', '&::-webkit-scrollbar': { width: 4 }, '&::-webkit-scrollbar-thumb': { bgcolor: '#E2E8F0', borderRadius: 2 } }}>
-      {conversations.map(proy => (
+    <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      <Box sx={{ px: 1.5, py: 1, borderBottom: '1px solid #E2E8F0', display: 'flex', gap: 0.75, alignItems: 'center' }}>
+        <Chip label="Activas" size="small" onClick={() => onArchivedChange(false)}
+          color={!archived ? 'primary' : 'default'} variant={!archived ? 'filled' : 'outlined'} />
+        <Chip label="Archivadas" size="small" onClick={() => onArchivedChange(true)}
+          color={archived ? 'primary' : 'default'} variant={archived ? 'filled' : 'outlined'} />
+        <TextField select size="small" value={projectFilter} onChange={e => onProjectFilterChange(e.target.value)}
+          sx={{ ml: 'auto', minWidth: 135, '& .MuiInputBase-root': { fontSize: 11.5 } }}>
+          <MenuItem value="">Todos los proyectos</MenuItem>
+          {conversations.map(c => <MenuItem key={c.proyectoId} value={c.proyectoId}>{c.titulo}</MenuItem>)}
+        </TextField>
+      </Box>
+      {!visibles.length ? (
+        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 3, gap: 1.5 }}>
+          <ChatIcon sx={{ fontSize: 40, color: '#CBD5E1' }} />
+          <Typography fontSize={13.5} color="text.secondary" textAlign="center">
+            {archived ? 'No tienes conversaciones archivadas.' : 'No tienes conversaciones activas.'}
+          </Typography>
+        </Box>
+      ) : <Box sx={{ flex: 1, overflowY: 'auto', '&::-webkit-scrollbar': { width: 4 }, '&::-webkit-scrollbar-thumb': { bgcolor: '#E2E8F0', borderRadius: 2 } }}>
+      {visibles.map(proy => (
         <Box key={proy.proyectoId}>
           {/* Project header */}
           <Box sx={{ px: 2, py: 1, bgcolor: '#F8FAFC', borderBottom: '1px solid #F1F5F9', display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -114,6 +129,19 @@ function ConversationList({ conversations, loading, onSelect }) {
             <Typography fontSize={11.5} fontWeight={700} color="#475569" noWrap sx={{ flex: 1, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               {proy.titulo}
             </Typography>
+            <Tooltip title={proy.prioritaria ? 'Quitar prioridad' : 'Marcar como prioritaria'}>
+              <IconButton size="small" onClick={() => onTogglePriority(proy)} sx={{ p: 0.25 }}>
+                {proy.prioritaria ? <StarIcon sx={{ fontSize: 16, color: '#F59E0B' }} /> : <StarBorderIcon sx={{ fontSize: 16, color: '#94A3B8' }} />}
+              </IconButton>
+            </Tooltip>
+            <Tooltip title={archived ? 'Restaurar conversación' : proy.estadoProyecto === 'Completado' ? 'Archivar conversación' : 'Disponible al cerrar el proyecto'}>
+              <span>
+                <IconButton size="small" disabled={!archived && proy.estadoProyecto !== 'Completado'}
+                  onClick={() => onArchive(proy)} sx={{ p: 0.25 }}>
+                  {archived ? <UnarchiveIcon sx={{ fontSize: 16 }} /> : <ArchiveIcon sx={{ fontSize: 16 }} />}
+                </IconButton>
+              </span>
+            </Tooltip>
             {proy.totalNoLeidos > 0 && (
               <Chip label={proy.totalNoLeidos} size="small"
                 sx={{ height: 16, fontSize: 10, fontWeight: 700, bgcolor: ACCENT, color: '#fff', '& .MuiChip-label': { px: 0.75 } }} />
@@ -160,6 +188,7 @@ function ConversationList({ conversations, loading, onSelect }) {
           ))}
         </Box>
       ))}
+      </Box>}
     </Box>
   );
 }
@@ -185,11 +214,12 @@ function ChatRoom({ room, userId, onBack }) {
   }, [room.proyectoId, room.canal]);
 
   useEffect(() => {
-    setLoading(true);
-    setMessages([]);
-    fetchMessages();
+    const initialPoll = setTimeout(fetchMessages, 0);
     pollRef.current = setInterval(fetchMessages, 3000);
-    return () => clearInterval(pollRef.current);
+    return () => {
+      clearTimeout(initialPoll);
+      clearInterval(pollRef.current);
+    };
   }, [fetchMessages]);
 
   useEffect(() => {
@@ -371,8 +401,10 @@ export default function ChatWidget() {
   const [isOpen,         setIsOpen]   = useState(false);
   const [activeRoom,     setRoom]     = useState(null);    // { proyectoId, titulo, canal }
   const [conversations,  setConvs]    = useState([]);
-  const [loadingConvs,   setLoading]  = useState(false);
+  const [loadingConvs]               = useState(false);
   const [totalUnread,    setUnread]   = useState(0);
+  const [archived,       setArchived] = useState(false);
+  const [projectFilter,  setProjectFilter] = useState('');
   const pollRef = useRef(null);
 
   const userId = usuario?.id ?? usuario?.Id;
@@ -380,20 +412,24 @@ export default function ChatWidget() {
   const fetchConversations = useCallback(async () => {
     if (!usuario) return;
     try {
-      const { data } = await mensajesApi.conversaciones();
+      const { data } = await mensajesApi.conversaciones({ archivadas: archived });
       setConvs(data);
-      setUnread(data.reduce((s, p) => s + (p.totalNoLeidos ?? 0), 0));
+      const unread = await mensajesApi.noLeidos();
+      setUnread(unread.data.total ?? 0);
     } catch {
       // ignore
     }
-  }, [usuario]);
+  }, [usuario, archived]);
 
   // Poll conversations when widget is closed (for badge count), and more aggressively when open
   useEffect(() => {
-    fetchConversations();
+    const initialPoll = setTimeout(fetchConversations, 0);
     const interval = isOpen && !activeRoom ? 3000 : 15000;
     pollRef.current = setInterval(fetchConversations, interval);
-    return () => clearInterval(pollRef.current);
+    return () => {
+      clearTimeout(initialPoll);
+      clearInterval(pollRef.current);
+    };
   }, [fetchConversations, isOpen, activeRoom]);
 
   // Open via topbar mail icon
@@ -415,6 +451,17 @@ export default function ChatWidget() {
   const closeRoom = () => {
     setRoom(null);
     fetchConversations();
+  };
+
+  const togglePriority = async (conversation) => {
+    await mensajesApi.estadoConversacion(conversation.proyectoId, { prioritaria: !conversation.prioritaria });
+    await fetchConversations();
+  };
+
+  const archiveConversation = async (conversation) => {
+    await mensajesApi.estadoConversacion(conversation.proyectoId, { archivada: !archived });
+    setProjectFilter('');
+    await fetchConversations();
   };
 
   if (!usuario) return null;
@@ -469,8 +516,11 @@ export default function ChatWidget() {
 
         {/* Body */}
         {activeRoom
-          ? <ChatRoom room={activeRoom} userId={userId} onBack={closeRoom} />
-          : <ConversationList conversations={conversations} loading={loadingConvs} onSelect={openRoom} />
+          ? <ChatRoom key={`${activeRoom.proyectoId}:${activeRoom.canal}`} room={activeRoom} userId={userId} onBack={closeRoom} />
+          : <ConversationList conversations={conversations} loading={loadingConvs} onSelect={openRoom}
+              archived={archived} onArchivedChange={(value) => { setArchived(value); setProjectFilter(''); }}
+              projectFilter={projectFilter} onProjectFilterChange={setProjectFilter}
+              onTogglePriority={togglePriority} onArchive={archiveConversation} />
         }
       </Box>
 

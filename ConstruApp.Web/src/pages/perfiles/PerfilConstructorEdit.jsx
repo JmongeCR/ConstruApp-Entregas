@@ -11,6 +11,7 @@ import PaymentsIcon    from '@mui/icons-material/Payments';
 import VisibilityIcon  from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import OpenInNewIcon   from '@mui/icons-material/OpenInNew';
 import { perfilesConstructorApi, onvoApi } from '../../api/endpoints';
 import LoadingScreen from '../../components/common/LoadingScreen';
 
@@ -30,6 +31,8 @@ export default function PerfilConstructorEdit() {
   const [onvoKeys, setOnvoKeys]   = useState({ secretKey: '', publicKey: '' });
   const [savingOnvo, setSavingOnvo] = useState(false);
   const [showSecret, setShowSecret] = useState(false);
+  const [marketplace, setMarketplace] = useState(null);
+  const [loadingMarketplace, setLoadingMarketplace] = useState(false);
 
   const notify = (msg, severity = 'success') => setToast({ open: true, msg, severity });
   const set = f => e => { setForm(p => ({ ...p, [f]: e.target.value })); setErrors(p => ({ ...p, [f]: '' })); };
@@ -55,6 +58,12 @@ export default function PerfilConstructorEdit() {
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    onvoApi.estadoMarketplace()
+      .then(r => setMarketplace(r.data))
+      .catch(err => setMarketplace({ configurado: false, motivo: err.response?.data?.message || 'ONVO Marketplace no está disponible.' }));
+  }, []);
+
   const validate = () => {
     const errs = {};
     if (!form.nombreEmpresa.trim()) errs.nombreEmpresa = 'El nombre de la empresa es requerido.';
@@ -78,6 +87,21 @@ export default function PerfilConstructorEdit() {
     } catch (err) {
       notify(err.response?.data?.message || 'Error al guardar las llaves.', 'error');
     } finally { setSavingOnvo(false); }
+  };
+
+  const handleMarketplace = async () => {
+    setLoadingMarketplace(true);
+    try {
+      const { data } = await onvoApi.iniciarOnboarding();
+      setMarketplace({ configurado: true, ...data });
+      if (data.onboardingUrl) {
+        const nuevaVentana = window.open(data.onboardingUrl, '_blank', 'noopener,noreferrer');
+        if (nuevaVentana) nuevaVentana.opener = null;
+      }
+      notify(data.mensaje || 'Estado de ONVO actualizado.');
+    } catch (err) {
+      notify(err.response?.data?.message || 'No se pudo iniciar el onboarding de ONVO.', 'error');
+    } finally { setLoadingMarketplace(false); }
   };
 
   const handleSave = async () => {
@@ -218,13 +242,44 @@ export default function PerfilConstructorEdit() {
 
       {/* Pagos en línea — ONVO */}
       {perfil?.id && (
+        <Card variant="outlined" sx={{ mb: 3, borderColor: '#BAE6FD' }}>
+          <CardContent sx={{ p: 3 }}>
+            <Stack direction="row" alignItems="center" gap={1} mb={1}>
+              <PaymentsIcon sx={{ color: '#0284C7', fontSize: 18 }} />
+              <Typography variant="subtitle2" fontWeight={700}>ONVO Marketplace</Typography>
+              {marketplace?.estado && (
+                <Chip size="small" label={marketplace.estado}
+                  color={marketplace.estado === 'active' ? 'success' : 'warning'} />
+              )}
+            </Stack>
+            <Typography variant="body2" color="text.secondary" mb={2}>
+              ConstruApp crea una cuenta conectada para tu empresa. El registro bancario y la verificación
+              se completan directamente en el sitio seguro de ONVO; ConstruApp no recibe esos datos.
+            </Typography>
+            {!marketplace?.configurado && marketplace?.motivo && (
+              <Alert severity="warning" sx={{ mb: 2 }}>{marketplace.motivo}</Alert>
+            )}
+            {marketplace?.estado === 'awaiting_approval' && (
+              <Alert severity="info" sx={{ mb: 2 }}>ONVO está revisando la información de la cuenta.</Alert>
+            )}
+            <Button variant="contained" size="small" startIcon={<OpenInNewIcon />}
+              disabled={loadingMarketplace || marketplace?.estado === 'active' || marketplace?.estado === 'awaiting_approval' || marketplace?.configurado === false}
+              onClick={handleMarketplace}>
+              {loadingMarketplace ? 'Conectando…' : marketplace?.conectado ? 'Continuar onboarding' : 'Conectar con ONVO'}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Integración directa anterior para cobro de facturas */}
+      {perfil?.id && (
         <Card variant="outlined" sx={{ mb: 3, borderColor: '#E0F2FE' }}>
           <CardContent sx={{ p: 3 }}>
             <Stack direction="row" alignItems="center" gap={1} mb={0.5}>
               <PaymentsIcon sx={{ color: '#0284C7', fontSize: 18 }} />
               <Typography variant="subtitle2" fontWeight={700} color="text.secondary"
                 sx={{ textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 11 }}>
-                Pagos en línea · ONVO Pay
+                Configuración anterior · cobro directo de facturas
               </Typography>
             </Stack>
             <Typography variant="caption" color="text.secondary" display="block" mb={2}>

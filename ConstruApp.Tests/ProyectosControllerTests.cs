@@ -268,6 +268,10 @@ public class ProyectosControllerTests
         var proyectos = new Mock<IRepository<Proyecto>>();
         var propiedades = new Mock<IRepository<Propiedad>>();
         var auditoria = new Mock<IAuditoriaService>();
+        var categorias = new Mock<IRepository<CategoriaObra>>();
+        categorias.Setup(c => c.FindAsync(It.IsAny<System.Linq.Expressions.Expression<Func<CategoriaObra, bool>>>()))
+            .ReturnsAsync(Array.Empty<CategoriaObra>());
+        unitOfWork.SetupGet(u => u.CategoriasObra).Returns(categorias.Object);
 
         unitOfWork.SetupGet(unit => unit.Proyectos).Returns(proyectos.Object);
         unitOfWork.SetupGet(unit => unit.Propiedades).Returns(propiedades.Object);

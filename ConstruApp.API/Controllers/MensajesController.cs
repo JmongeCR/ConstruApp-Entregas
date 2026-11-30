@@ -1,310 +1,333 @@
 using System.Security.Claims;
+using ConstruApp.API.Services;
 using ConstruApp.Core.Entities;
 using ConstruApp.Core.Enums;
-using ConstruApp.Core.Interfaces;
+using ConstruApp.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace ConstruApp.API.Controllers;
 
 [ApiController]
-[Route("api/mensajes")]
 [Authorize]
-public sealed class MensajesController : ControllerBase
+[Route("api/mensajes")]
+public sealed class MensajesController(AppDbContext db, IAuditoriaService auditoria) : ControllerBase
 {
-    private static readonly HashSet<string> CanalesValidos = new(StringComparer.OrdinalIgnoreCase)
-        { "General", "Cliente", "Tecnico", "Equipo" };
+    private const int MaxContenido = 4000;
+    private const int MaxAdjuntoBytes = 5 * 1024 * 1024;
+    private static readonly string[] Canales = ["General", "Cliente", "Tecnico", "Equipo"];
 
-    private readonly IUnitOfWork _uow;
-    private readonly UserManager<Usuario> _userManager;
-
-    public MensajesController(IUnitOfWork uow, UserManager<Usuario> userManager)
-    {
-        _uow = uow;
-        _userManager = userManager;
-    }
-
-    // ── Conversaciones del usuario (lista de proyectos con canales) ───────────
     [HttpGet("conversaciones")]
-    public async Task<IActionResult> GetConversaciones()
+    public async Task<IActionResult> Conversaciones([FromQuery] bool archivadas = false,
+        [FromQuery] int? proyectoId = null, CancellationToken ct = default)
     {
-        var uid = GetUserId();
-        var pids = await GetProyectosVisibles(uid);
+        var visibles = ProyectosVisibles();
+        if (proyectoId.HasValue) visibles = visibles.Where(p => p.Id == proyectoId.Value);
+        var proyectos = await visibles.OrderBy(p => p.Titulo).ThenBy(p => p.Id)
+            .Select(p => new { p.Id, p.Titulo, p.Estado }).ToListAsync(ct);
+        var ids = proyectos.Select(p => p.Id).ToArray();
+        var mensajes = await db.Mensajes.AsNoTracking()
+            .Where(m => ids.Contains(m.ProyectoId))
+            .OrderByDescending(m => m.FechaEnvio).ThenByDescending(m => m.Id)
+            .Select(m => new { m.ProyectoId, m.Canal, m.Contenido, m.FechaEnvio, m.Leido, m.DestinatarioId })
+            .ToListAsync(ct);
+        var canales = CanalesPermitidos();
+        var uid = UsuarioId();
+        var estados = await db.EstadosConversacionUsuario.AsNoTracking()
+            .Where(x => x.UsuarioId == uid && ids.Contains(x.ProyectoId))
+            .ToDictionaryAsync(x => x.ProyectoId, ct);
 
-        if (pids.Length == 0) return Ok(Array.Empty<object>());
-
-        var proyectos = await _uow.Proyectos.FindAsync(p => pids.Contains(p.Id));
-        var mensajes  = await _uow.Mensajes.FindAsync(m => pids.Contains(m.ProyectoId));
-        var remIds    = mensajes.Select(m => m.RemitenteId).Distinct().ToList();
-        var userMap   = await _userManager.Users
-            .Where(u => remIds.Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, u => u.Nombre);
-
-        var result = proyectos
-            .OrderBy(p => p.Titulo)
-            .Select(p =>
+        var resultado = proyectos.Select(p =>
+        {
+            estados.TryGetValue(p.Id, out var estadoUsuario);
+            var delProyecto = mensajes.Where(m => m.ProyectoId == p.Id).ToList();
+            var items = canales.Select(c =>
             {
-                var msgs = mensajes.Where(m => m.ProyectoId == p.Id).ToList();
-                var canales = CanalesValidos
-                    .Select(canal =>
-                    {
-                        var cMsgs      = msgs.Where(m => m.Canal == canal).OrderByDescending(m => m.FechaEnvio).ToList();
-                        var ultimo     = cMsgs.FirstOrDefault();
-                        var noLeidos   = cMsgs.Count(m => !m.Leido && m.RemitenteId != uid);
-                        return new
-                        {
-                            canal,
-                            noLeidos,
-                            ultimoMensaje = ultimo?.Contenido?.Length > 60
-                                ? ultimo.Contenido[..57] + "…"
-                                : ultimo?.Contenido,
-                            ultimaFecha = ultimo?.FechaEnvio
-                        };
-                    })
-                    .Where(c => c.ultimoMensaje != null || true) // mostrar todos los canales
-                    .ToList();
-
+                var ultimo = delProyecto.FirstOrDefault(m => m.Canal == c);
+                var noLeidos = delProyecto.Count(m => m.Canal == c && !m.Leido && m.DestinatarioId == uid);
                 return new
                 {
-                    proyectoId   = p.Id,
-                    titulo       = p.Titulo,
-                    totalNoLeidos = canales.Sum(c => c.noLeidos),
-                    canales
+                    canal = c,
+                    ultimoMensaje = ultimo?.Contenido,
+                    ultimaFecha = ultimo?.FechaEnvio,
+                    noLeidos
                 };
-            });
+            }).ToList();
+            return new
+            {
+                proyectoId = p.Id,
+                p.Titulo,
+                estadoProyecto = p.Estado.ToString(),
+                archivada = estadoUsuario?.Archivada ?? false,
+                prioritaria = estadoUsuario?.Prioritaria ?? false,
+                totalNoLeidos = items.Sum(x => x.noLeidos),
+                ultimaFecha = delProyecto.FirstOrDefault()?.FechaEnvio,
+                canales = items
+            };
+        }).Where(x => x.archivada == archivadas)
+          .OrderByDescending(x => x.prioritaria)
+          .ThenByDescending(x => x.ultimaFecha)
+          .ThenBy(x => x.Titulo).ToList();
 
-        return Ok(result);
+        return Ok(resultado);
     }
 
-    // ── Contador de no leídos (badge en topbar) ───────────────────────────────
+    [HttpGet("proyecto/{proyectoId:int}/canal/{canal}")]
+    public async Task<IActionResult> GetCanal(int proyectoId, string canal, CancellationToken ct)
+    {
+        var validacion = ValidarCanal(canal);
+        if (validacion is not null) return validacion;
+        if (!await PuedeParticipar(proyectoId, ct)) return Forbid();
+
+        var uid = UsuarioId();
+        var recibidos = await db.Mensajes
+            .Where(m => m.ProyectoId == proyectoId && m.Canal == canal &&
+                m.DestinatarioId == uid && !m.Leido)
+            .ToListAsync(ct);
+        foreach (var mensaje in recibidos) mensaje.Leido = true;
+        if (recibidos.Count > 0) await db.SaveChangesAsync(ct);
+
+        var mensajes = await db.Mensajes.AsNoTracking()
+            .Where(m => m.ProyectoId == proyectoId && m.Canal == canal)
+            .OrderBy(m => m.FechaEnvio).ThenBy(m => m.Id)
+            .Select(m => new
+            {
+                m.Id, m.ProyectoId, m.PropuestaId, m.RemitenteId, m.DestinatarioId,
+                m.Contenido, m.AdjuntoUrl, m.AdjuntoNombre, m.Canal, m.Leido, m.FechaEnvio,
+                remitenteNombre = m.Remitente.Nombre
+            }).ToListAsync(ct);
+        return Ok(mensajes);
+    }
+
+    [HttpPost("proyecto/{proyectoId:int}/canal/{canal}")]
+    public Task<IActionResult> SendCanal(int proyectoId, string canal, [FromBody] EnviarMensajeRequest request,
+        CancellationToken ct) => Enviar(proyectoId, canal, request, ct);
+
+    [HttpPut("proyecto/{proyectoId:int}/canal/{canal}/leidos")]
+    public async Task<IActionResult> MarcarLeidos(int proyectoId, string canal, CancellationToken ct)
+    {
+        var validacion = ValidarCanal(canal);
+        if (validacion is not null) return validacion;
+        if (!await PuedeParticipar(proyectoId, ct)) return Forbid();
+        var uid = UsuarioId();
+        var mensajes = await db.Mensajes.Where(m => m.ProyectoId == proyectoId && m.Canal == canal &&
+            m.DestinatarioId == uid && !m.Leido).ToListAsync(ct);
+        foreach (var mensaje in mensajes) mensaje.Leido = true;
+        if (mensajes.Count > 0) await db.SaveChangesAsync(ct);
+        return Ok(new { actualizados = mensajes.Count });
+    }
+
     [HttpGet("no-leidos")]
-    public async Task<IActionResult> GetNoLeidos()
+    public async Task<IActionResult> NoLeidos(CancellationToken ct)
     {
-        var uid  = GetUserId();
-        var pids = await GetProyectosVisibles(uid);
-        var count = pids.Length == 0 ? 0 :
-            (await _uow.Mensajes.FindAsync(m => pids.Contains(m.ProyectoId) && !m.Leido && m.RemitenteId != uid))
-            .Count();
-        return Ok(new { total = count });
+        var uid = UsuarioId();
+        var total = await db.Mensajes.CountAsync(m => m.DestinatarioId == uid && !m.Leido, ct);
+        return Ok(new { total });
     }
 
-    // ── Mensajes de un canal ──────────────────────────────────────────────────
-    [HttpGet("proyecto/{pid:int}/canal/{canal}")]
-    public async Task<IActionResult> GetCanalMensajes(int pid, string canal)
+    [HttpPut("conversaciones/{proyectoId:int}/estado")]
+    public async Task<IActionResult> EstadoConversacion(int proyectoId,
+        [FromBody] EstadoConversacionRequest request, CancellationToken ct)
     {
-        if (!CanalesValidos.Contains(canal))
-            return BadRequest(new { message = "Canal inválido." });
-        if (!await PuedeVerProyecto(pid)) return Forbid();
+        if (!await PuedeParticipar(proyectoId, ct)) return Forbid();
+        var proyecto = await db.Proyectos.AsNoTracking().SingleAsync(p => p.Id == proyectoId, ct);
+        if (request.Archivada == true && proyecto.Estado != EstadoProyecto.Completado)
+            return Conflict(new { message = "Solo se puede archivar la conversación de un proyecto cerrado." });
 
-        var mensajes = (await _uow.Mensajes.FindAsync(m => m.ProyectoId == pid && m.Canal == canal))
-            .OrderBy(m => m.FechaEnvio).ToList();
-        var uids    = mensajes.Select(m => m.RemitenteId).Distinct().ToList();
-        var userMap = await _userManager.Users
-            .Where(u => uids.Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, u => u.Nombre);
-
-        // Marcar como leídos los mensajes que no son míos
-        var uid      = GetUserId();
-        var noLeidos = mensajes.Where(m => !m.Leido && m.RemitenteId != uid).ToList();
-        foreach (var m in noLeidos) { m.Leido = true; await _uow.Mensajes.UpdateAsync(m); }
-        if (noLeidos.Count > 0) await _uow.SaveChangesAsync();
-
-        return Ok(mensajes.Select(m => new
+        var uid = UsuarioId();
+        var estado = await db.EstadosConversacionUsuario
+            .SingleOrDefaultAsync(x => x.UsuarioId == uid && x.ProyectoId == proyectoId, ct);
+        if (estado is null)
         {
-            m.Id, m.ProyectoId, m.Canal,
-            remitenteId     = m.RemitenteId,
-            remitenteNombre = userMap.GetValueOrDefault(m.RemitenteId, "Usuario"),
-            m.Contenido, m.AdjuntoUrl, m.AdjuntoNombre, m.Leido, m.FechaEnvio
-        }));
+            estado = new EstadoConversacionUsuario { UsuarioId = uid, ProyectoId = proyectoId };
+            db.EstadosConversacionUsuario.Add(estado);
+        }
+        if (request.Archivada.HasValue) estado.Archivada = request.Archivada.Value;
+        if (request.Prioritaria.HasValue) estado.Prioritaria = request.Prioritaria.Value;
+        estado.FechaActualizacion = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        await auditoria.RegistrarAsync(uid, User.FindFirstValue("nombre") ?? "", "ActualizarBandejaMensajes",
+            "Mensajes", proyectoId.ToString(), $"Archivada={estado.Archivada}; Prioritaria={estado.Prioritaria}");
+        return Ok(new { estado.Archivada, estado.Prioritaria, estado.FechaActualizacion });
     }
 
-    // ── Enviar mensaje a canal ────────────────────────────────────────────────
-    [HttpPost("proyecto/{pid:int}/canal/{canal}")]
-    public async Task<IActionResult> SendCanal(int pid, string canal, [FromBody] EnviarMensajeRequest req)
+    // Alias conservado para la bandeja incorporada en main.
+    [HttpGet("preferencias")]
+    public async Task<IActionResult> Preferencias(CancellationToken ct)
     {
-        if (!CanalesValidos.Contains(canal))
-            return BadRequest(new { message = "Canal inválido." });
-        if (!await PuedeVerProyecto(pid)) return Forbid();
-        if (string.IsNullOrWhiteSpace(req.Contenido))
-            return BadRequest(new { message = "El mensaje no puede estar vacío." });
-        if (req.Contenido.Length > 2000)
-            return BadRequest(new { message = "El mensaje no puede superar 2000 caracteres." });
+        var uid = UsuarioId();
+        return Ok(await db.EstadosConversacionUsuario.AsNoTracking()
+            .Where(x => x.UsuarioId == uid)
+            .Select(x => new { x.ProyectoId, x.Archivada, x.Prioritaria })
+            .ToListAsync(ct));
+    }
 
-        var uid = GetUserId();
+    [HttpPut("preferencias/{proyectoId:int}")]
+    public Task<IActionResult> GuardarPreferencias(int proyectoId,
+        [FromBody] EstadoConversacionRequest request, CancellationToken ct) =>
+        EstadoConversacion(proyectoId, request, ct);
+
+    // Contrato utilizado por la pestaña de chat dentro del detalle de obra.
+    [HttpGet("proyecto/{proyectoId:int}/chat")]
+    public Task<IActionResult> GetChatProyecto(int proyectoId, CancellationToken ct) =>
+        GetCanal(proyectoId, "General", ct);
+
+    [HttpPost("proyecto/{proyectoId:int}/chat")]
+    public Task<IActionResult> SendChatProyecto(int proyectoId, [FromBody] EnviarMensajeRequest request,
+        CancellationToken ct) => Enviar(proyectoId, "General", request, ct);
+
+    [HttpGet("propuesta/{propuestaId:int}")]
+    public async Task<IActionResult> GetByPropuesta(int propuestaId, CancellationToken ct)
+    {
+        var proyectoId = await db.Propuestas.AsNoTracking()
+            .Where(x => x.Id == propuestaId).Select(x => (int?)x.ProyectoId).SingleOrDefaultAsync(ct);
+        if (!proyectoId.HasValue) return NotFound();
+        if (!await PuedeParticipar(proyectoId.Value, ct)) return Forbid();
+        return Ok(await db.Mensajes.AsNoTracking()
+            .Where(x => x.PropuestaId == propuestaId)
+            .OrderBy(x => x.FechaEnvio).ThenBy(x => x.Id)
+            .Select(x => new
+            {
+                x.Id, x.ProyectoId, x.PropuestaId, x.RemitenteId, x.DestinatarioId,
+                x.Contenido, x.AdjuntoUrl, x.AdjuntoNombre, x.Canal, x.Leido, x.FechaEnvio,
+                remitenteNombre = x.Remitente.Nombre
+            }).ToListAsync(ct));
+    }
+
+    [HttpPost]
+    public Task<IActionResult> Send([FromBody] EnviarMensajeRequest request, CancellationToken ct)
+    {
+        if (request.ProyectoId is null or <= 0)
+            return Task.FromResult<IActionResult>(BadRequest(new { message = "ProyectoId es obligatorio." }));
+        return Enviar(request.ProyectoId.Value, request.Canal ?? "General", request, ct);
+    }
+
+    private async Task<IActionResult> Enviar(int proyectoId, string canal, EnviarMensajeRequest request,
+        CancellationToken ct)
+    {
+        var validacion = ValidarCanal(canal);
+        if (validacion is not null) return validacion;
+        if (User.IsInRole("Admin"))
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new { message = "La administración puede supervisar el chat, pero no sustituir a las partes del proyecto." });
+
+        var contenido = request.Contenido?.Trim();
+        if (string.IsNullOrWhiteSpace(contenido))
+            return BadRequest(new { message = "El mensaje no puede estar vacío." });
+        if (contenido.Length > MaxContenido)
+            return BadRequest(new { message = $"El mensaje no puede superar {MaxContenido:N0} caracteres." });
+        var errorAdjunto = ValidarAdjunto(request.AdjuntoUrl, request.AdjuntoNombre);
+        if (errorAdjunto is not null) return BadRequest(new { message = errorAdjunto });
+
+        var contraparte = await Contraparte(proyectoId, ct);
+        if (contraparte is null) return Forbid();
+
         var mensaje = new Mensaje
         {
-            ProyectoId    = pid,
-            RemitenteId   = uid,
-            Canal         = canal,
-            Contenido     = req.Contenido.Trim(),
-            AdjuntoUrl    = req.AdjuntoUrl?.Trim(),
-            AdjuntoNombre = req.AdjuntoNombre?.Trim(),
-            Leido         = false,
-            FechaEnvio    = DateTime.UtcNow
+            ProyectoId = proyectoId,
+            PropuestaId = contraparte.Value.PropuestaId,
+            RemitenteId = UsuarioId(),
+            DestinatarioId = contraparte.Value.UsuarioId,
+            Contenido = contenido,
+            AdjuntoUrl = request.AdjuntoUrl,
+            AdjuntoNombre = request.AdjuntoNombre?.Trim(),
+            Canal = canal,
+            Leido = false,
+            FechaEnvio = DateTime.UtcNow
         };
-        await _uow.Mensajes.AddAsync(mensaje);
-        await _uow.SaveChangesAsync();
-
-        var nombre = (await _userManager.FindByIdAsync(uid.ToString()))?.Nombre ?? "Usuario";
-        return Created("", new
+        db.Mensajes.Add(mensaje);
+        db.Notificaciones.Add(new Notificacion
         {
-            mensaje.Id, mensaje.ProyectoId, mensaje.Canal,
-            remitenteId     = mensaje.RemitenteId,
-            remitenteNombre = nombre,
-            mensaje.Contenido, mensaje.AdjuntoUrl, mensaje.AdjuntoNombre, mensaje.Leido, mensaje.FechaEnvio
+            UsuarioId = contraparte.Value.UsuarioId,
+            ProyectoId = proyectoId,
+            Tipo = "nuevo_mensaje",
+            Titulo = "Nuevo mensaje",
+            Mensaje = contenido.Length <= 160 ? contenido : contenido[..160] + "…",
+            UrlDestino = $"/obra/{proyectoId}",
+            FechaCreacion = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync(ct);
+        await auditoria.RegistrarAsync(UsuarioId(), User.FindFirstValue("nombre") ?? "",
+            "EnviarMensaje", "Mensajes", mensaje.Id.ToString(), $"Proyecto {proyectoId}, canal {canal}");
+
+        return Created($"/api/mensajes/proyecto/{proyectoId}/canal/{canal}", new
+        {
+            mensaje.Id, mensaje.ProyectoId, mensaje.PropuestaId, mensaje.RemitenteId, mensaje.DestinatarioId,
+            mensaje.Contenido, mensaje.AdjuntoUrl, mensaje.AdjuntoNombre, mensaje.Canal, mensaje.Leido, mensaje.FechaEnvio
         });
     }
 
-    // ── Marcar canal como leído ───────────────────────────────────────────────
-    [HttpPut("proyecto/{pid:int}/canal/{canal}/leidos")]
-    public async Task<IActionResult> MarcarLeidos(int pid, string canal)
+    private IQueryable<Proyecto> ProyectosVisibles()
     {
-        if (!await PuedeVerProyecto(pid)) return Forbid();
-        var uid = GetUserId();
-        var pendientes = await _uow.Mensajes.FindAsync(m =>
-            m.ProyectoId == pid && m.Canal == canal && !m.Leido && m.RemitenteId != uid);
-        foreach (var m in pendientes) { m.Leido = true; await _uow.Mensajes.UpdateAsync(m); }
-        if (pendientes.Any()) await _uow.SaveChangesAsync();
-        return NoContent();
-    }
-
-    // ── Chat legacy por proyecto (tab Chat en ObraDetalle) ────────────────────
-    [HttpGet("proyecto/{pid:int}/chat")]
-    public async Task<IActionResult> GetChatProyecto(int pid)
-    {
-        if (!await PuedeVerProyecto(pid)) return Forbid();
-        var mensajes = (await _uow.Mensajes.FindAsync(m => m.ProyectoId == pid && m.Canal == "General"))
-            .OrderBy(m => m.FechaEnvio).ToList();
-        var uids    = mensajes.Select(m => m.RemitenteId).Distinct().ToList();
-        var userMap = await _userManager.Users
-            .Where(u => uids.Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, u => u.Nombre);
-        return Ok(mensajes.Select(m => new
-        {
-            m.Id, m.ProyectoId,
-            remitenteId     = m.RemitenteId,
-            remitenteNombre = userMap.GetValueOrDefault(m.RemitenteId, "Usuario"),
-            m.Contenido, m.AdjuntoUrl, m.AdjuntoNombre, m.FechaEnvio
-        }));
-    }
-
-    [HttpPost("proyecto/{pid:int}/chat")]
-    public async Task<IActionResult> SendChatProyecto(int pid, [FromBody] EnviarMensajeRequest req)
-        => await SendCanal(pid, "General", req);
-
-    // ── Mensajes por propuesta ────────────────────────────────────────────────
-    [HttpGet("propuesta/{propuestaId:int}")]
-    public async Task<IActionResult> GetByPropuesta(int propuestaId)
-    {
-        var propuesta = await _uow.Propuestas.GetByIdAsync(propuestaId);
-        if (propuesta is null) return NotFound();
-        if (!await PuedeVerProyecto(propuesta.ProyectoId)) return Forbid();
-        var mensajes = (await _uow.Mensajes.FindAsync(m => m.PropuestaId == propuestaId))
-            .OrderBy(m => m.FechaEnvio).ToList();
-        var uids    = mensajes.Select(m => m.RemitenteId).Distinct().ToList();
-        var userMap = await _userManager.Users
-            .Where(u => uids.Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, u => u.Nombre);
-        return Ok(mensajes.Select(m => new
-        {
-            m.Id, m.ProyectoId, m.PropuestaId,
-            remitenteId     = m.RemitenteId,
-            remitenteNombre = userMap.GetValueOrDefault(m.RemitenteId, "Usuario"),
-            m.Contenido, m.AdjuntoUrl, m.AdjuntoNombre, m.FechaEnvio
-        }));
-    }
-
-    // ── Send genérico ─────────────────────────────────────────────────────────
-    [HttpPost]
-    public async Task<IActionResult> Send([FromBody] EnviarMensajeRequest req)
-    {
-        if (req.ProyectoId <= 0) return BadRequest(new { message = "ProyectoId es obligatorio." });
-        return await SendCanal(req.ProyectoId, req.Canal ?? "General", req);
-    }
-
-    // ── Preferencias de conversación (archivar / prioritaria) ─────────────────
-    // GET /api/mensajes/preferencias
-    [HttpGet("preferencias")]
-    public async Task<IActionResult> GetPreferencias()
-    {
-        var uid   = GetUserId();
-        var prefs = await _uow.ConversacionPreferencias.FindAsync(p => p.UsuarioId == uid);
-        return Ok(prefs.Select(p => new { p.ProyectoId, p.Archivada, p.Prioritaria }));
-    }
-
-    // PUT /api/mensajes/preferencias/{proyectoId}
-    [HttpPut("preferencias/{proyectoId:int}")]
-    public async Task<IActionResult> SetPreferencias(int proyectoId, [FromBody] ConversacionPrefRequest req)
-    {
-        var uid  = GetUserId();
-        var pref = (await _uow.ConversacionPreferencias.FindAsync(
-            p => p.UsuarioId == uid && p.ProyectoId == proyectoId)).FirstOrDefault();
-
-        if (pref is null)
-        {
-            pref = new ConversacionPreferencia { UsuarioId = uid, ProyectoId = proyectoId };
-            if (req.Archivada.HasValue)   pref.Archivada   = req.Archivada.Value;
-            if (req.Prioritaria.HasValue) pref.Prioritaria = req.Prioritaria.Value;
-            await _uow.ConversacionPreferencias.AddAsync(pref);
-        }
-        else
-        {
-            if (req.Archivada.HasValue)   pref.Archivada   = req.Archivada.Value;
-            if (req.Prioritaria.HasValue) pref.Prioritaria = req.Prioritaria.Value;
-            await _uow.ConversacionPreferencias.UpdateAsync(pref);
-        }
-        await _uow.SaveChangesAsync();
-        return Ok(new { pref.ProyectoId, pref.Archivada, pref.Prioritaria });
-    }
-
-    // ── Helpers ───────────────────────────────────────────────────────────────
-    private int GetUserId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-
-    private async Task<int[]> GetProyectosVisibles(int uid)
-    {
+        var uid = UsuarioId();
+        var estados = new[] { EstadoPropuesta.Aceptada, EstadoPropuesta.Finalizada };
         if (User.IsInRole("Admin"))
-        {
-            var todos = await _uow.Proyectos.FindAsync(_ => true);
-            return todos.Select(p => p.Id).ToArray();
-        }
+            return db.Proyectos.AsNoTracking().Where(p => p.Propuestas.Any(x => estados.Contains(x.Estado)));
         if (User.IsInRole("Cliente"))
-        {
-            var propios = await _uow.Proyectos.FindAsync(p => p.ClienteId == uid);
-            return propios.Select(p => p.Id).ToArray();
-        }
+            return db.Proyectos.AsNoTracking().Where(p => p.ClienteId == uid && p.Propuestas.Any(x => estados.Contains(x.Estado)));
         if (User.IsInRole("Constructor"))
-        {
-            var perfil = (await _uow.PerfilesConstructor.FindAsync(p => p.UsuarioId == uid)).FirstOrDefault();
-            if (perfil is null) return [];
-            var props = await _uow.Propuestas.FindAsync(p =>
-                p.ConstructorId == perfil.Id &&
-                (p.Estado == EstadoPropuesta.Aceptada || p.Estado == EstadoPropuesta.Finalizada));
-            return props.Select(p => p.ProyectoId).Distinct().ToArray();
-        }
-        return [];
+            return db.Proyectos.AsNoTracking().Where(p => p.Propuestas.Any(x => estados.Contains(x.Estado) &&
+                x.Constructor.UsuarioId == uid));
+        return db.Proyectos.AsNoTracking().Where(_ => false);
     }
 
-    private async Task<bool> PuedeVerProyecto(int pid)
+    private async Task<bool> PuedeParticipar(int proyectoId, CancellationToken ct) =>
+        await ProyectosVisibles().AnyAsync(p => p.Id == proyectoId, ct);
+
+    private async Task<(int UsuarioId, int PropuestaId)?> Contraparte(int proyectoId, CancellationToken ct)
     {
-        var uid  = GetUserId();
-        var pids = await GetProyectosVisibles(uid);
-        return pids.Contains(pid);
+        var uid = UsuarioId();
+        var propuesta = await db.Propuestas.AsNoTracking()
+            .Where(p => p.ProyectoId == proyectoId &&
+                (p.Estado == EstadoPropuesta.Aceptada || p.Estado == EstadoPropuesta.Finalizada))
+            .Select(p => new { p.Id, ClienteId = p.Proyecto.ClienteId, ConstructorId = p.Constructor.UsuarioId })
+            .FirstOrDefaultAsync(ct);
+        if (propuesta is null) return null;
+        if (User.IsInRole("Cliente") && propuesta.ClienteId == uid)
+            return (propuesta.ConstructorId, propuesta.Id);
+        if (User.IsInRole("Constructor") && propuesta.ConstructorId == uid)
+            return (propuesta.ClienteId, propuesta.Id);
+        return null;
     }
+
+    private IActionResult? ValidarCanal(string canal)
+    {
+        if (!Canales.Contains(canal, StringComparer.Ordinal))
+            return BadRequest(new { message = "El canal indicado no existe." });
+        if ((canal is "Tecnico" or "Equipo") && !User.IsInRole("Constructor") && !User.IsInRole("Admin"))
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new { message = "Este canal es interno del equipo constructor." });
+        return null;
+    }
+
+    private string[] CanalesPermitidos() => User.IsInRole("Constructor") || User.IsInRole("Admin")
+        ? Canales : ["General", "Cliente"];
+
+    private static string? ValidarAdjunto(string? valor, string? nombre)
+    {
+        if (valor is null && nombre is null) return null;
+        if (string.IsNullOrWhiteSpace(valor) || string.IsNullOrWhiteSpace(nombre))
+            return "El archivo adjunto requiere contenido y nombre.";
+        if (nombre.Trim().Length > 200) return "El nombre del archivo no puede superar 200 caracteres.";
+        const string prefijo = "data:application/pdf;base64,";
+        if (!valor.StartsWith(prefijo, StringComparison.OrdinalIgnoreCase))
+            return "Solo se permiten documentos PDF.";
+        try
+        {
+            var bytes = Convert.FromBase64String(valor[prefijo.Length..]);
+            if (bytes.Length == 0 || bytes.Length > MaxAdjuntoBytes)
+                return "El PDF debe pesar entre 1 byte y 5 MB.";
+            if (bytes.Length < 5 || System.Text.Encoding.ASCII.GetString(bytes, 0, 5) != "%PDF-")
+                return "El archivo adjunto no es un PDF válido.";
+        }
+        catch (FormatException) { return "El archivo adjunto no contiene Base64 válido."; }
+        return null;
+    }
+
+    private int UsuarioId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 }
 
-public sealed class ConversacionPrefRequest
-{
-    public bool? Archivada   { get; set; }
-    public bool? Prioritaria { get; set; }
-}
-
-public sealed class EnviarMensajeRequest
-{
-    public int     ProyectoId     { get; set; }
-    public string  Contenido      { get; set; } = string.Empty;
-    public string? Canal          { get; set; }
-    public string? AdjuntoUrl     { get; set; }
-    public string? AdjuntoNombre  { get; set; }
-}
+public sealed record EnviarMensajeRequest(string? Contenido, string? AdjuntoUrl = null,
+    string? AdjuntoNombre = null, int? ProyectoId = null, string? Canal = null);
+public sealed record EstadoConversacionRequest(bool? Archivada = null, bool? Prioritaria = null);

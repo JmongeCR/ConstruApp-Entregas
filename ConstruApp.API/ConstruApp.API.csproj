@@ -8,9 +8,8 @@
 
   <ItemGroup>
     <PackageReference Include="Azure.Identity" Version="1.21.0" />
-    <PackageReference Include="MailKit" Version="4.10.0" />
+    <PackageReference Include="MailKit" Version="4.18.2" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.8" />
-    <PackageReference Include="Microsoft.AspNetCore.SignalR" Version="1.2.11" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.8">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
@@ -30,7 +29,7 @@
   -->
   <Target Name="BuildFrontend" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
     <Message Text="▶ Instalando dependencias del frontend..." Importance="high" />
-    <Exec Command="npm ci --prefer-offline" WorkingDirectory="$(MSBuildProjectDirectory)/../ConstruApp.Web" />
+    <Exec Command="npm ci --prefer-offline --no-audit --no-fund" WorkingDirectory="$(MSBuildProjectDirectory)/../ConstruApp.Web" />
     <Message Text="▶ Compilando frontend React (producción)..." Importance="high" />
     <Exec Command="npm run build" WorkingDirectory="$(MSBuildProjectDirectory)/../ConstruApp.Web" />
     <Message Text="▶ Copiando dist/ → wwwroot/..." Importance="high" />

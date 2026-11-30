@@ -202,8 +202,17 @@ public sealed class FacturasController(
         if (factura.Estado == EstadoFactura.Cancelada)
             return BadRequest(new { message = "No se puede registrar pago en una factura cancelada." });
 
-        if (!Enum.TryParse<MetodoPago>(body.MetodoPago, out var metodo))
-            metodo = MetodoPago.Transferencia;
+        var perfilPropio = (await uow.PerfilesConstructor.FindAsync(p => p.UsuarioId == UserId)).FirstOrDefault();
+        if (!User.IsInRole("Admin") && perfilPropio?.Id != factura.ConstructorId) return Forbid();
+        if (!Enum.TryParse<MetodoPago>(body.MetodoPago, out var metodo) || !Enum.IsDefined(metodo))
+            return BadRequest(new { message = "Método de pago inválido." });
+        if ((await uow.Configuraciones.FindAsync(c => c.Clave == $"pagos.{metodo}.habilitado")).Any(c => c.Valor == "false"))
+            return BadRequest(new { message = "Este método de pago está deshabilitado." });
+        if (body.Monto <= 0 || body.Monto > factura.Saldo || decimal.Round(body.Monto, 2) != body.Monto)
+            return BadRequest(new { message = "Ingresá un pago positivo, con hasta dos decimales y sin superar el saldo." });
+        var limiteConfigurado = (await uow.Configuraciones.FindAsync(c => c.Clave == "negocio.max_pago_crc")).FirstOrDefault()?.Valor;
+        if (decimal.TryParse(limiteConfigurado, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var limite) && body.Monto > limite)
+            return BadRequest(new { message = "El pago supera el límite configurado." });
 
         var pago = new PagoFactura
         {

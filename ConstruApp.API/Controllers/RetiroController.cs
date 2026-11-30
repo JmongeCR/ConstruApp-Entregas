@@ -9,7 +9,7 @@ namespace ConstruApp.API.Controllers;
 
 [ApiController]
 [Route("api/retiros")]
-[Authorize(Roles = "Constructor")]
+[Authorize]
 public sealed class RetiroController : ControllerBase
 {
     private static readonly HashSet<string> EstadosValidos =
@@ -21,6 +21,7 @@ public sealed class RetiroController : ControllerBase
 
     // GET /api/retiros/balance — balance disponible del constructor autenticado
     [HttpGet("balance")]
+    [Authorize(Roles = "Constructor")]
     public async Task<IActionResult> GetBalance()
     {
         var uid    = GetUserId();
@@ -50,6 +51,7 @@ public sealed class RetiroController : ControllerBase
 
     // GET /api/retiros — historial del constructor
     [HttpGet]
+    [Authorize(Roles = "Constructor")]
     public async Task<IActionResult> GetHistorial()
     {
         var uid    = GetUserId();
@@ -60,6 +62,7 @@ public sealed class RetiroController : ControllerBase
 
     // POST /api/retiros — solicitar retiro
     [HttpPost]
+    [Authorize(Roles = "Constructor")]
     public async Task<IActionResult> Solicitar([FromBody] RetiroRequest req)
     {
         if (req.Monto <= 0)

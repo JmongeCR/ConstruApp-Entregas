@@ -13,7 +13,7 @@ import ArrowBackIcon         from '@mui/icons-material/ArrowBack';
 import AddIcon               from '@mui/icons-material/Add';
 import DeleteIcon            from '@mui/icons-material/Delete';
 import CheckCircleIcon       from '@mui/icons-material/CheckCircle';
-import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
 import PeopleIcon            from '@mui/icons-material/People';
 import TimelineIcon          from '@mui/icons-material/Timeline';
 import PhotoLibraryIcon      from '@mui/icons-material/PhotoLibrary';

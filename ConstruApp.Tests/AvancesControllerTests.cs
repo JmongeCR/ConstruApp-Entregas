@@ -269,6 +269,7 @@ public class AvancesControllerTests
             failing.SetupGet(x => x.Propuestas).Returns(real.Propuestas);
             failing.SetupGet(x => x.AvancesObra).Returns(real.AvancesObra);
             failing.SetupGet(x => x.FotosAvance).Returns(real.FotosAvance);
+            failing.SetupGet(x => x.Notificaciones).Returns(real.Notificaciones);
             failing.Setup(x => x.SaveChangesAsync()).ThrowsAsync(new InvalidOperationException("Fallo de prueba"));
             var result = Build(failing.Object); result.ControllerContext = Controller.ControllerContext; return result;
         }

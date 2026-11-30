@@ -49,9 +49,14 @@ public class UnitOfWork : IUnitOfWork
     public IRepository<ConversacionPreferencia> ConversacionPreferencias { get; }
     public IRepository<TerminosCondiciones>     TerminosCondiciones      { get; }
 
+    public IRepository<PreferenciasUsuario> PreferenciasUsuarios { get; }
+    public IRepository<CategoriaObra> CategoriasObra { get; }
+
     public UnitOfWork(AppDbContext context)
     {
         _context              = context;
+        PreferenciasUsuarios = new Repository<PreferenciasUsuario>(context);
+        CategoriasObra = new Repository<CategoriaObra>(context);
         Proyectos             = new Repository<Proyecto>(context);
         Propiedades           = new Repository<Propiedad>(context);
         FotosPropiedad        = new Repository<FotoPropiedad>(context);

@@ -148,6 +148,9 @@ public sealed class AvancesController : ControllerBase
                 });
             }
             await _uow.AvancesObra.AddAsync(avance);
+            await _uow.Notificaciones.AddAsync(new Notificacion { UsuarioId = proyecto.ClienteId,
+                ProyectoId = proyecto.Id, Tipo = "avance_registrado", Titulo = "Nuevo avance de obra",
+                Mensaje = $"{avance.Titulo}: {avance.PorcentajeAvance}%", UrlDestino = $"/obra/{proyecto.Id}" });
             await _uow.SaveChangesAsync();
         }
         catch

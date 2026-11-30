@@ -1,7 +1,10 @@
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useNavigate, useLocation, Link } from 'react-router-dom';
-import { ThemeProvider, CssBaseline, Box, Typography, Avatar, Tooltip, Divider, Menu, MenuItem, ListItemIcon, CircularProgress, Button } from '@mui/material';
+import { ThemeProvider, CssBaseline, Box, Typography, Avatar, Tooltip, Divider, Menu, MenuItem, ListItemIcon, CircularProgress, Button, Badge, IconButton } from '@mui/material';
 import theme from './theme/theme';
+import { InformacionMenu } from './pages/sprint4/InformacionMenu';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { useNotificaciones } from './context/NotificacionesContext';
+import NotificationsOutlinedIcon from '@mui/icons-material/NotificationsOutlined';
 import { NotificacionesProvider } from './context/NotificacionesContext';
 import '@fontsource/inter/400.css';
 import '@fontsource/inter/500.css';
@@ -52,7 +55,10 @@ const Facturacion        = lazy(() => import('./pages/facturacion/Facturacion'))
 const FacturaNueva       = lazy(() => import('./pages/facturacion/FacturaNueva'));
 const FacturaDetalle     = lazy(() => import('./pages/facturacion/FacturaDetalle'));
 const Notificaciones     = lazy(() => import('./pages/notificaciones/Notificaciones'));
-const Calificaciones     = lazy(() => import('./pages/calificaciones/Calificaciones'));
+const Calificaciones     = lazy(() => import('./pages/sprint4/Resenas'));
+const Operaciones = lazy(() => import('./pages/sprint4/Operaciones'));
+const InformacionPublica = lazy(() => import('./pages/sprint4/InformacionPublica'));
+
 const IAEmpresarial      = lazy(() => import('./pages/ia/IAEmpresarial'));
 const Configuracion      = lazy(() => import('./pages/configuracion/Configuracion'));
 const Documentos         = lazy(() => import('./pages/documentos/Documentos'));
@@ -82,6 +88,7 @@ import ResetPassword  from './pages/auth/ResetPassword';
 const NAV_HEIGHT = 52;
 
 const NAV_LINKS = [
+  { label: 'Centro de proyectos', path: '/operaciones', Icon: FolderOpenOutlinedIcon, roles: ['Admin','Cliente','Constructor','Proveedor'] },
   { label: 'Dashboard',        path: '/',                      Icon: DashboardIcon,             roles: ['Admin','Cliente','Constructor','Proveedor'] },
   { label: 'Panel admin',      path: '/admin',                 Icon: AdminPanelSettingsIcon,     roles: ['Admin'] },
   { label: 'Mis proyectos',    path: '/mis-proyectos',         Icon: FolderOpenOutlinedIcon,     roles: ['Cliente'] },
@@ -157,6 +164,7 @@ function NotFound() {
 // ── TopNav ────────────────────────────────────────────────────────────────────
 function TopNav() {
   const { usuario, logout } = useAuth();
+  const { noLeidas } = useNotificaciones();
   const navigate  = useNavigate();
   const location  = useLocation();
   const [anchor, setAnchor] = useState(null);
@@ -212,12 +220,15 @@ function TopNav() {
 
       <Box sx={{ width: '1px', height: 18, bgcolor: 'rgba(255,255,255,0.1)', mx: 0.5, flexShrink: 0 }} />
 
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, flex: 1 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, flex: 1, minWidth: 0, overflowX: 'auto' }}>
         {links.map(({ label, path, Icon }) => (
           <NavBtn key={path} path={path} Icon={Icon} label={label} />
         ))}
       </Box>
 
+      <IconButton onClick={() => navigate('/notificaciones')} aria-label={noLeidas > 0 ? 'Notificaciones: ' + noLeidas + ' sin leer' : 'Notificaciones'} sx={{ color: '#E2E8F0' }}>
+        <Badge badgeContent={noLeidas} color="error"><NotificationsOutlinedIcon /></Badge>
+      </IconButton>
       <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
         <Box onClick={e => setAnchor(e.currentTarget)} sx={{
           display: 'flex', alignItems: 'center', gap: 0.75,
@@ -278,6 +289,7 @@ function AppLayout() {
           <ErrorBoundary>
             <Suspense fallback={<PageLoader />}>
               <Outlet />
+              <InformacionMenu />
             </Suspense>
           </ErrorBoundary>
         </Box>
@@ -307,6 +319,8 @@ function AppRoutes() {
   return (
     <Routes>
       {/* Públicas */}
+      <Route path="/informacion" element={<Suspense fallback={<PageLoader />}><InformacionPublica /></Suspense>} />
+      <Route path="/informacion/:slug" element={<Suspense fallback={<PageLoader />}><InformacionPublica /></Suspense>} />
       <Route path="/login"              element={<PublicRoute><Login /></PublicRoute>} />
       <Route path="/register"           element={<PublicRoute><Register /></PublicRoute>} />
       <Route path="/forgot-password"    element={<PublicRoute><ForgotPassword /></PublicRoute>} />
@@ -314,9 +328,11 @@ function AppRoutes() {
       <Route path="/invitacion/:token"  element={<Suspense fallback={<PageLoader />}><AceptarInvitacion /></Suspense>} />
       <Route path="/activar/:token"     element={<Suspense fallback={<PageLoader />}><ActivarCuenta /></Suspense>} />
 
+      <Route path="/constructor/:id" element={<Suspense fallback={<PageLoader />}><Box sx={{ maxWidth: 1200, mx: 'auto', p: 3 }}><PerfilConstructorPublico /></Box></Suspense>} />
       {/* Privadas */}
       <Route element={<PrivateLayout />}>
         {/* Comunes */}
+        <Route path="/operaciones" element={<Operaciones />} />
         <Route path="/"                        element={<Dashboard />} />
         <Route path="/perfil"                  element={<MiPerfil />} />
         <Route path="/configuracion"           element={<Configuracion />} />
@@ -369,7 +385,7 @@ function AppRoutes() {
         <Route path="/balance"                 element={<RoleGuard roles={['Constructor','Admin']}><Suspense fallback={<PageLoader />}><BalanceRetiros /></Suspense></RoleGuard>} />
         <Route path="/disputas"                element={<Suspense fallback={<PageLoader />}><Disputas /></Suspense>} />
         <Route path="/explorar/constructores"  element={<ExplorarConstructores />} />
-        <Route path="/constructor/:id"         element={<PerfilConstructorPublico />} />
+
       </Route>
 
       {/* 404 */}

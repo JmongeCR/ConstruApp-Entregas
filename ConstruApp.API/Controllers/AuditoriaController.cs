@@ -1,93 +1,124 @@
-using ConstruApp.Core.Interfaces;
+using System.Text;
+using ConstruApp.Core.Entities;
+using ConstruApp.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace ConstruApp.API.Controllers;
 
 [ApiController]
-[Route("api/auditoria")]
 [Authorize(Roles = "Admin")]
-public sealed class AuditoriaController : ControllerBase
+[Route("api/auditoria")]
+public sealed class AuditoriaController(AppDbContext db) : ControllerBase
 {
-    private readonly IUnitOfWork _uow;
+    private const int LimiteExportacion = 50_000;
 
-    public AuditoriaController(IUnitOfWork uow) => _uow = uow;
-
-    // GET /api/auditoria/logs?page=1&limit=50&modulo=&accion=&buscar=
     [HttpGet("logs")]
-    public async Task<IActionResult> GetLogs(
-        [FromQuery] int    page   = 1,
-        [FromQuery] int    limit  = 50,
-        [FromQuery] string? modulo = null,
-        [FromQuery] string? accion = null,
-        [FromQuery] string? buscar = null)
+    public async Task<IActionResult> Logs([FromQuery] AuditoriaFiltro filtro, CancellationToken ct)
     {
-        var todos = await _uow.AuditoriaLogs.FindAsync(_ => true);
+        var page = Math.Max(1, filtro.Page);
+        var limit = Math.Clamp(filtro.Limit, 1, 100);
+        var query = AplicarFiltros(db.AuditoriaLogs.AsNoTracking(), filtro);
+        var total = await query.CountAsync(ct);
+        var data = await query.OrderByDescending(x => x.Fecha).ThenByDescending(x => x.Id)
+            .Skip((page - 1) * limit).Take(limit)
+            .Select(x => new
+            {
+                x.Id, x.UsuarioId, x.UsuarioNombre, x.Accion, x.Modulo,
+                x.EntidadId, x.Detalle, x.IpAddress, x.Fecha
+            }).ToListAsync(ct);
 
-        if (!string.IsNullOrWhiteSpace(modulo))
-            todos = todos.Where(l => l.Modulo.Equals(modulo, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (!string.IsNullOrWhiteSpace(accion))
-            todos = todos.Where(l => l.Accion.Contains(accion, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (!string.IsNullOrWhiteSpace(buscar))
-            todos = todos.Where(l =>
-                l.UsuarioNombre.Contains(buscar, StringComparison.OrdinalIgnoreCase) ||
-                (l.Detalle != null && l.Detalle.Contains(buscar, StringComparison.OrdinalIgnoreCase))).ToList();
-
-        var ordered = todos.OrderByDescending(l => l.Fecha).ToList();
-        var total   = ordered.Count;
-        var data    = ordered.Skip((page - 1) * limit).Take(limit).Select(l => new
-        {
-            l.Id, l.UsuarioNombre, l.Accion, l.Modulo,
-            l.EntidadId, l.Detalle, l.IpAddress,
-            fecha = l.Fecha
-        });
-
-        return Ok(new { total, data });
+        return Ok(new { data, total, page, limit });
     }
 
-    // GET /api/auditoria/modulos
     [HttpGet("modulos")]
-    public async Task<IActionResult> GetModulos()
-    {
-        var logs    = await _uow.AuditoriaLogs.FindAsync(_ => true);
-        var modulos = logs.Select(l => l.Modulo).Distinct().OrderBy(m => m).ToList();
-        return Ok(modulos);
-    }
+    public async Task<IActionResult> Modulos(CancellationToken ct) => Ok(await db.AuditoriaLogs.AsNoTracking()
+        .Select(x => x.Modulo).Distinct().OrderBy(x => x).ToListAsync(ct));
 
-    // GET /api/auditoria/acciones
     [HttpGet("acciones")]
-    public async Task<IActionResult> GetAcciones()
-    {
-        var logs     = await _uow.AuditoriaLogs.FindAsync(_ => true);
-        var acciones = logs.Select(l => l.Accion).Distinct().OrderBy(a => a).ToList();
-        return Ok(acciones);
-    }
+    public async Task<IActionResult> Acciones(CancellationToken ct) => Ok(await db.AuditoriaLogs.AsNoTracking()
+        .Select(x => x.Accion).Distinct().OrderBy(x => x).ToListAsync(ct));
 
-    // GET /api/auditoria/resumen
     [HttpGet("resumen")]
-    public async Task<IActionResult> GetResumen()
+    public async Task<IActionResult> Resumen(CancellationToken ct)
     {
-        var logs  = (await _uow.AuditoriaLogs.FindAsync(_ => true)).ToList();
-        int total = logs.Count;
-        int hoy   = logs.Count(l => l.Fecha.Date == DateTime.UtcNow.Date);
-        var porModulo = logs.GroupBy(l => l.Modulo)
+        var hoy = DateTime.UtcNow.Date;
+        var query = db.AuditoriaLogs.AsNoTracking();
+        var total = await query.CountAsync(ct);
+        var registrosHoy = await query.CountAsync(x => x.Fecha >= hoy, ct);
+        var porModulo = await query.GroupBy(x => x.Modulo)
             .Select(g => new { modulo = g.Key, cantidad = g.Count() })
-            .OrderByDescending(x => x.cantidad).ToList();
-        return Ok(new { total, hoy, porModulo });
+            .OrderByDescending(x => x.cantidad).ToListAsync(ct);
+        return Ok(new { total, hoy = registrosHoy, porModulo });
     }
 
-    // GET /api/auditoria/usuario/{id}
     [HttpGet("usuario/{id:int}")]
-    public async Task<IActionResult> GetPorUsuario(int id,
-        [FromQuery] int page = 1, [FromQuery] int limit = 50)
+    public Task<IActionResult> PorUsuario(int id, [FromQuery] AuditoriaFiltro filtro, CancellationToken ct) =>
+        Logs(filtro with { UsuarioId = id }, ct);
+
+    [HttpGet("exportar")]
+    public async Task<IActionResult> Exportar([FromQuery] AuditoriaFiltro filtro, CancellationToken ct)
     {
-        var logs    = await _uow.AuditoriaLogs.FindAsync(l => l.UsuarioId == id);
-        var ordered = logs.OrderByDescending(l => l.Fecha).ToList();
-        var total   = ordered.Count;
-        var data    = ordered.Skip((page - 1) * limit).Take(limit).Select(l => new
+        var registros = await AplicarFiltros(db.AuditoriaLogs.AsNoTracking(), filtro)
+            .OrderByDescending(x => x.Fecha).ThenByDescending(x => x.Id)
+            .Take(LimiteExportacion + 1).ToListAsync(ct);
+        if (registros.Count > LimiteExportacion)
+            return BadRequest(new { message = $"La exportación supera {LimiteExportacion:N0} registros. Aplique más filtros." });
+
+        var csv = new StringBuilder("FechaUtc,UsuarioId,Usuario,Accion,Modulo,EntidadId,Detalle,IpAddress\r\n");
+        foreach (var x in registros)
         {
-            l.Id, l.Accion, l.Modulo, l.EntidadId, l.Detalle, l.IpAddress, fecha = l.Fecha
-        });
-        return Ok(new { total, data });
+            csv.Append(Celda(x.Fecha.ToString("O"))).Append(',')
+                .Append(Celda(x.UsuarioId?.ToString())).Append(',')
+                .Append(Celda(x.UsuarioNombre)).Append(',')
+                .Append(Celda(x.Accion)).Append(',')
+                .Append(Celda(x.Modulo)).Append(',')
+                .Append(Celda(x.EntidadId)).Append(',')
+                .Append(Celda(x.Detalle)).Append(',')
+                .Append(Celda(x.IpAddress)).Append("\r\n");
+        }
+
+        var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
+        return File(bytes, "text/csv; charset=utf-8", $"auditoria-{DateTime.UtcNow:yyyyMMdd-HHmmss}.csv");
+    }
+
+    private static IQueryable<AuditoriaLog> AplicarFiltros(IQueryable<AuditoriaLog> query, AuditoriaFiltro filtro)
+    {
+        if (!string.IsNullOrWhiteSpace(filtro.Modulo))
+            query = query.Where(x => x.Modulo == filtro.Modulo.Trim());
+        if (!string.IsNullOrWhiteSpace(filtro.Accion))
+            query = query.Where(x => x.Accion == filtro.Accion.Trim());
+        if (filtro.UsuarioId.HasValue)
+            query = query.Where(x => x.UsuarioId == filtro.UsuarioId.Value);
+        if (filtro.Desde.HasValue)
+            query = query.Where(x => x.Fecha >= filtro.Desde.Value.ToUniversalTime());
+        if (filtro.Hasta.HasValue)
+            query = query.Where(x => x.Fecha <= filtro.Hasta.Value.ToUniversalTime());
+        if (!string.IsNullOrWhiteSpace(filtro.Buscar))
+        {
+            var buscar = filtro.Buscar.Trim();
+            query = query.Where(x => x.UsuarioNombre.Contains(buscar) || x.Accion.Contains(buscar) ||
+                (x.Detalle != null && x.Detalle.Contains(buscar)) ||
+                (x.EntidadId != null && x.EntidadId.Contains(buscar)));
+        }
+        return query;
+    }
+
+    private static string Celda(string? valor)
+    {
+        var seguro = valor ?? string.Empty;
+        if (seguro.Length > 0 && seguro[0] is '=' or '+' or '-' or '@') seguro = "'" + seguro;
+        return '"' + seguro.Replace("\"", "\"\"") + '"';
     }
 }
+
+public sealed record AuditoriaFiltro(
+    string? Modulo = null,
+    string? Accion = null,
+    string? Buscar = null,
+    DateTime? Desde = null,
+    DateTime? Hasta = null,
+    int Page = 1,
+    int Limit = 50,
+    int? UsuarioId = null);

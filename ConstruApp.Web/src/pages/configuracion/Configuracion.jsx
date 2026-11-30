@@ -1,29 +1,24 @@
+import PreferenciasSprint4 from '../sprint4/Preferencias';
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
-  Box, Typography, Button, TextField, Avatar, Divider,
+  Box, Typography, Button, TextField, Avatar,
   Chip, Alert, Snackbar, Select, MenuItem, FormControl, InputLabel,
-  Dialog, DialogTitle, DialogContent, DialogActions, Switch, FormControlLabel,
-  Tabs, Tab,
+  Dialog, DialogTitle, DialogContent, DialogActions,
 } from '@mui/material';
 import PersonIcon               from '@mui/icons-material/Person';
 import BusinessIcon             from '@mui/icons-material/Business';
 import GroupsIcon               from '@mui/icons-material/Groups';
 import LockIcon                 from '@mui/icons-material/Lock';
 import SaveIcon                 from '@mui/icons-material/Save';
-import AddIcon                  from '@mui/icons-material/Add';
 import CheckCircleIcon          from '@mui/icons-material/CheckCircle';
-import ShieldIcon               from '@mui/icons-material/Shield';
 import NotificationsIcon        from '@mui/icons-material/Notifications';
 import EmailIcon                from '@mui/icons-material/Email';
 import WifiIcon                 from '@mui/icons-material/Wifi';
 import SendIcon                 from '@mui/icons-material/Send';
 import { useAuth } from '../../context/AuthContext';
-import { usuariosApi, perfilesConstructorApi, emailApi, invitacionesApi, empresaApi } from '../../api/endpoints';
-import CancelIcon from '@mui/icons-material/Cancel';
+import { usuariosApi, perfilesConstructorApi, emailApi, empresaApi } from '../../api/endpoints';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
-import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
-import TaskAltIcon from '@mui/icons-material/TaskAlt';
 
 const AVATAR_PALETTE = ['#4F46E5','#0EA5E9','#10B981','#F59E0B','#8B5CF6','#EC4899'];
 const avatarBg = name => AVATAR_PALETTE[(name?.charCodeAt(0) ?? 0) % AVATAR_PALETTE.length];
@@ -509,93 +504,7 @@ function SeccionSeguridad() {
 }
 
 // ── Sección notificaciones ────────────────────────────────────────────────────
-const NOTIF_PREFS_KEY = 'notif_prefs';
-const NOTIF_DEFAULT = {
-  chat:          true,
-  facturacion:   true,
-  proyectos:     true,
-  avances:       true,
-  ordenesCambio: true,
-  cronograma:    true,
-};
-
-function SeccionNotificaciones() {
-  const [prefs, setPrefs] = useState(() => {
-    try { return { ...NOTIF_DEFAULT, ...JSON.parse(localStorage.getItem(NOTIF_PREFS_KEY) || '{}') }; }
-    catch { return NOTIF_DEFAULT; }
-  });
-  const [saved, setSaved] = useState(false);
-
-  const toggle = (key) => setPrefs(p => ({ ...p, [key]: !p[key] }));
-
-  const handleSave = () => {
-    localStorage.setItem(NOTIF_PREFS_KEY, JSON.stringify(prefs));
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
-  };
-
-  const ITEMS = [
-    { key: 'proyectos',     label: 'Proyectos',          desc: 'Creación, asignación y finalización de proyectos',   emoji: '🏗️' },
-    { key: 'chat',          label: 'Chat y mensajes',     desc: 'Nuevos mensajes y menciones directas',               emoji: '💬' },
-    { key: 'facturacion',   label: 'Facturación',         desc: 'Facturas creadas, enviadas, vencidas y pagos',       emoji: '💰' },
-    { key: 'avances',       label: 'Avances de obra',     desc: 'Nuevos avances y fotografías subidas',               emoji: '📸' },
-    { key: 'ordenesCambio', label: 'Órdenes de cambio',   desc: 'Creación, aprobación y rechazo de órdenes',          emoji: '📝' },
-    { key: 'cronograma',    label: 'Cronograma',          desc: 'Fases iniciadas, completadas y con atraso',          emoji: '📅' },
-  ];
-
-  return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-      <Box sx={{ bgcolor: 'white', border: '1px solid #E2E8F0', borderRadius: 2, p: 3 }}>
-        <Typography fontWeight={700} fontSize={14} sx={{ mb: 0.5 }}>Preferencias de notificaciones</Typography>
-        <Typography fontSize={12.5} color="text.secondary" sx={{ mb: 2.5 }}>
-          Controlá qué eventos generan notificaciones en tu cuenta.
-        </Typography>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-          {ITEMS.map((item, i) => (
-            <Box key={item.key}
-              sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', py: 1.5,
-                borderBottom: i < ITEMS.length - 1 ? '1px solid #F1F5F9' : 'none' }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                <Box sx={{ fontSize: 20, width: 36, height: 36, display: 'flex', alignItems: 'center',
-                  justifyContent: 'center', bgcolor: '#F8FAFC', borderRadius: '8px' }}>
-                  {item.emoji}
-                </Box>
-                <Box>
-                  <Typography fontSize={13.5} fontWeight={600}>{item.label}</Typography>
-                  <Typography fontSize={12} color="text.secondary">{item.desc}</Typography>
-                </Box>
-              </Box>
-              <Switch
-                checked={prefs[item.key]}
-                onChange={() => toggle(item.key)}
-                size="small"
-                sx={{ '& .MuiSwitch-switchBase.Mui-checked': { color: '#2563EB' },
-                  '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { bgcolor: '#2563EB' } }}
-              />
-            </Box>
-          ))}
-        </Box>
-        <Box sx={{ mt: 2.5, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <Button variant="contained" size="small" startIcon={<SaveIcon sx={{ fontSize: 14 }} />}
-            onClick={handleSave} sx={{ fontSize: 12.5, textTransform: 'none' }}>
-            Guardar preferencias
-          </Button>
-          {saved && <Chip label="✓ Guardado" size="small" sx={{ bgcolor: '#DCFCE7', color: '#166534' }} />}
-        </Box>
-      </Box>
-
-      <Box sx={{ bgcolor: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 2, p: 2.5 }}>
-        <Typography fontWeight={700} fontSize={13.5} color="#1D4ED8" sx={{ mb: 0.5 }}>
-          🔔 Tiempo real con SignalR
-        </Typography>
-        <Typography fontSize={12.5} color="#3B82F6">
-          Actualmente las notificaciones usan polling cada 30 segundos.
-          La arquitectura está preparada para migrar a SignalR para notificaciones instantáneas sin recarga.
-        </Typography>
-      </Box>
-    </Box>
-  );
-}
+function SeccionNotificaciones() { return <PreferenciasSprint4 />; }
 
 // ── Sección Email SMTP ────────────────────────────────────────────────────────
 function SeccionEmail({ notify }) {

@@ -332,6 +332,7 @@ export default function Login() {
 
           <Box sx={{ mt: 5, pt: 4, borderTop: '1px solid #EDF1F7', textAlign: 'center' }}>
             <Typography sx={{ fontSize: 13.5, color: '#7B8EA8' }}>
+              <Link to="/informacion">Información y ayuda</Link><br />
               ¿No tenés cuenta?{' '}
               <Link to="/register" style={{
                 color: '#2563EB', fontWeight: 700, textDecoration: 'none',

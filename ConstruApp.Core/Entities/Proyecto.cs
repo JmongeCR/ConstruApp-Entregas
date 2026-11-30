@@ -2,9 +2,13 @@ using ConstruApp.Core.Enums;
 
 namespace ConstruApp.Core.Entities;
 
-public class Proyecto
+public class Proyecto : IVersionada
 {
+    public Guid Version { get; set; } = Guid.NewGuid();
     public int    Id          { get; set; }
+    public int? CategoriaObraId { get; set; }
+    public DateTime? EntregadoUtc { get; set; }
+    public DateTime? AprobadoUtc { get; set; }
     public int    ClienteId   { get; set; }
     public int?   PropiedadId { get; set; }
     public string Titulo      { get; set; } = string.Empty;

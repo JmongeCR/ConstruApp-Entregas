@@ -33,6 +33,9 @@ public class PerfilConstructor
     // ── Pasarela de pagos (ONVO) ──────────────────────────────────────────────
     public string? OnvoSecretKeyEncriptado { get; set; }
     public string? OnvoPublicKey           { get; set; }
+    public string? OnvoConnectedAccountId     { get; set; }
+    public string? OnvoConnectedAccountStatus { get; set; }
+    public DateTime? OnvoAccountSyncUtc       { get; set; }
 
     // Navegación
     public Usuario                    Usuario          { get; set; } = null!;

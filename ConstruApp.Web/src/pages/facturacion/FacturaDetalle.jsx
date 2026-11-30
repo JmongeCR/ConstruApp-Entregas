@@ -1,3 +1,4 @@
+import { useDatos } from '../sprint4/recursos';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -183,6 +184,8 @@ function ModalEnviar({ open, facturaId, factura, perfil, onClose, onEnviada, not
 
 // ══════════════════════════════════════════════════════════════════════════════
 export default function FacturaDetalle() {
+  const metodosActivos = useDatos('/sprint4/metodos-pago');
+
   const { id }   = useParams();
   const navigate = useNavigate();
 
@@ -614,7 +617,7 @@ export default function FacturaDetalle() {
             <Select value={formPago.metodoPago}
               onChange={e => setFormPago(p => ({ ...p, metodoPago: e.target.value }))}
               label="Método">
-              {METODOS.map(m => <MenuItem key={m.value} value={m.value}>{m.label}</MenuItem>)}
+              {(metodosActivos.data ? METODOS.filter(m => metodosActivos.data.includes(m.value)) : []).map(m => <MenuItem key={m.value} value={m.value}>{m.label}</MenuItem>)}
             </Select>
           </FormControl>
           <TextField label="Fecha" value={formPago.fecha}

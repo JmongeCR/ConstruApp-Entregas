@@ -93,7 +93,20 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddScoped<IPermisosService,  PermisosService>();
 builder.Services.AddScoped<IAuditoriaService, AuditoriaService>();
 builder.Services.AddScoped<AccesoProyectoService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<Sprint4Service>();
+builder.Services.AddSingleton<IProveedorCustodia, CustodiaPendienteOnvo>();
+builder.Services.AddScoped<ConstruApp.API.Controllers.Sprint4ExceptionFilter>();
+builder.Services.AddHostedService<Sprint4Worker>();
 builder.Services.AddHttpClient();
+builder.Services.Configure<OnvoMarketplaceOptions>(builder.Configuration.GetSection("Onvo:Marketplace"));
+builder.Services.AddHttpClient<IOnvoMarketplaceClient, OnvoMarketplaceClient>((services, client) =>
+{
+    var options = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<OnvoMarketplaceOptions>>().Value;
+    client.BaseAddress = Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var baseUri)
+        ? baseUri : new Uri("https://api.onvopay.com/v1/");
+    client.Timeout = TimeSpan.FromSeconds(20);
+});
 builder.Services.AddHttpClient<ValidacionProyectoIa>(client => client.Timeout = TimeSpan.FromSeconds(45));
 builder.Services.AddOptions<RangosPreciosOptions>()
     .Bind(builder.Configuration.GetSection(RangosPreciosOptions.SectionName))
@@ -182,6 +195,7 @@ try
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
     await DatabaseSeeder.SeedAsync(scope.ServiceProvider);
+    await scope.ServiceProvider.GetRequiredService<Sprint4Service>().Inicializar();
 }
 catch (Exception ex)
 {
@@ -219,6 +233,7 @@ app.UseStaticFiles();
 if (app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 app.UseAuthentication();
+app.UseMiddleware<ConstruApp.API.Middleware.EstadoAutorizacionMiddleware>();
 app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();

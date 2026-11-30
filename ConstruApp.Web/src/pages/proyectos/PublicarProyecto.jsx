@@ -1,3 +1,4 @@
+import { useDatos } from '../sprint4/recursos';
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -136,6 +137,10 @@ function SummaryPanel({ form }) {
    PUBLICAR PROYECTO
 ══════════════════════════════════════════════════════════════════════════ */
 export default function PublicarProyecto() {
+  const catalogoCategorias = useDatos('/sprint4/categorias');
+  const tiposDisponibles = (catalogoCategorias.data || []).map(c => ({ value: 'categoria-' + c.id,
+    label: c.nombre, tipo: c.tipoAnterior || 'Otro', categoriaId: c.id }));
+
   const navigate = useNavigate();
   const { proyectoId } = useParams();
   const editando = Boolean(proyectoId);
@@ -153,6 +158,7 @@ export default function PublicarProyecto() {
     propiedadId:    null,
     descripcion:    '',
     tipoProyecto:   '',
+    categoriaObraId: null,
     canton:         '',
     distrito:       '',
     provincia:      '',
@@ -197,6 +203,7 @@ export default function PublicarProyecto() {
           propiedadId:    data.propiedadId ?? null,
           descripcion:    data.descripcion ?? '',
           tipoProyecto:   data.tipoProyecto ?? '',
+          categoriaObraId: data.categoriaObraId ?? null,
           canton:         data.canton ?? '',
           distrito:       data.distrito ?? '',
           provincia:      data.provincia ?? '',
@@ -269,6 +276,7 @@ export default function PublicarProyecto() {
         propiedadId:    form.propiedadId,
         descripcion:    form.descripcion,
         tipoProyecto:   form.tipoProyecto,
+        categoriaObraId: form.categoriaObraId,
         canton:         form.canton    || null,
         distrito:       form.distrito  || null,
         provincia:      form.provincia || null,
@@ -484,16 +492,16 @@ export default function PublicarProyecto() {
               <Grid size={{ xs: 12, sm: 4 }}>
                 <Autocomplete
                   fullWidth
-                  options={TIPOS}
+                  options={tiposDisponibles}
                   getOptionLabel={(o) => (typeof o === 'string' ? o : o.label)}
-                  value={TIPOS.find(t => t.value === form.tipoProyecto) ?? null}
+                  value={tiposDisponibles.find(t => form.categoriaObraId ? t.categoriaId === form.categoriaObraId : t.tipo === form.tipoProyecto) ?? null}
                   onChange={(_, val) => {
                     setTouched(p => ({ ...p, tipoProyecto: true }));
-                    setForm(p => ({ ...p, tipoProyecto: val?.value ?? '' }));
+                    setForm(p => ({ ...p, tipoProyecto: val?.tipo ?? '', categoriaObraId: val?.categoriaId ?? null }));
                   }}
                   onBlur={touch('tipoProyecto')}
                   isOptionEqualToValue={(o, v) => o.value === v.value}
-                  noOptionsText="Sin resultados"
+                  noOptionsText={catalogoCategorias.error || "No hay categorías disponibles"}
                   renderInput={(params) => (
                     <TextField {...params} required
                       label="Tipo de trabajo"

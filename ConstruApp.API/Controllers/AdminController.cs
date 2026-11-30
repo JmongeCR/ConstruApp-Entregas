@@ -3,6 +3,7 @@ using ConstruApp.API.Services;
 using ConstruApp.Core.Entities;
 using ConstruApp.Core.Enums;
 using ConstruApp.Core.Interfaces;
+using ConstruApp.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -17,12 +18,15 @@ public class AdminController : ControllerBase
 {
     private readonly UserManager<Usuario> _userManager;
     private readonly IAuditoriaService   _auditoria;
+    private readonly AppDbContext        _db;
     private readonly IUnitOfWork         _uow;
 
-    public AdminController(UserManager<Usuario> userManager, IAuditoriaService auditoria, IUnitOfWork uow)
+    public AdminController(UserManager<Usuario> userManager, IAuditoriaService auditoria,
+        AppDbContext db, IUnitOfWork uow)
     {
         _userManager = userManager;
         _auditoria   = auditoria;
+        _db          = db;
         _uow         = uow;
     }
 
@@ -200,17 +204,37 @@ public class AdminController : ControllerBase
         if (!Enum.TryParse<Rol>(req.Rol, true, out var rol))
             return BadRequest(new { message = "Rol inválido." });
 
-        // Protección último administrador
-        if (user.Rol == Rol.Admin && rol != Rol.Admin)
-        {
-            var otrosAdmins = _userManager.Users.Count(u => u.Rol == Rol.Admin && u.Id != id);
-            if (otrosAdmins == 0)
-                return BadRequest(new { message = "No se puede cambiar el rol: es el único administrador del sistema." });
-        }
+        var rolAnterior = user.Rol;
+        if (rolAnterior == rol)
+            return Ok(new { message = "El usuario ya tiene ese rol.", rol = rol.ToString() });
+
+        if (rolAnterior == Rol.Admin && rol != Rol.Admin && user.Activo &&
+            await _userManager.Users.CountAsync(u => u.Rol == Rol.Admin && u.Activo &&
+                u.EstadoCuenta != "Pendiente" && u.EstadoCuenta != "Rechazado") <= 1)
+            return Conflict(new { message = "Debe existir al menos un administrador activo." });
 
         user.Rol = rol;
-        await _userManager.UpdateAsync(user);
-        return Ok(new { message = "Rol actualizado." });
+        var resultado = await _userManager.UpdateAsync(user);
+        if (!resultado.Succeeded)
+            return BadRequest(new { message = "No se pudo actualizar el rol.", errores = resultado.Errors.Select(e => e.Description) });
+
+        _db.Notificaciones.Add(new Notificacion
+        {
+            UsuarioId = user.Id,
+            Tipo = "rol_actualizado",
+            Titulo = "Tu rol fue actualizado",
+            Mensaje = $"Tu rol cambió de {rolAnterior} a {rol}.",
+            UrlDestino = "/dashboard",
+            FechaCreacion = DateTime.UtcNow
+        });
+        await _db.SaveChangesAsync();
+
+        var adminId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        await _auditoria.RegistrarAsync(adminId, User.FindFirstValue("nombre") ?? "Admin",
+            "CambiarRol", "Usuarios", user.Id.ToString(), $"{rolAnterior} -> {rol}",
+            HttpContext.Connection.RemoteIpAddress?.ToString());
+
+        return Ok(new { message = "Rol actualizado.", rol = rol.ToString() });
     }
 
     // ── Reportes ──────────────────────────────────────────────────────────────
