@@ -2,7 +2,7 @@
 
 ## Alcance y estado
 
-Se implementan las historias asignadas a César en una rama independiente sobre main (677b6db). La entrega incluye interfaz, servicios, persistencia, migración y pruebas. No equivale a aceptación humana ni a despliegue en el ambiente compartido.
+Se implementan las historias asignadas a César en una rama independiente sobre main. La entrega incluye interfaz, servicios, persistencia, migración, pruebas y un ambiente UAT compartido en Azure. El despliegue técnico no equivale a aceptación humana: los recorridos UAT siguen pendientes.
 
 | Historia | Implementación |
 | --- | --- |
@@ -72,7 +72,7 @@ La cuenta primaria usa una Secret API Key mantenida exclusivamente en la configu
 - `Onvo__Marketplace__BaseUrl`: opcional; por defecto `https://api.onvopay.com/v1/`.
 - `Onvo__Marketplace__PermitirModoLive`: `false` por defecto. No cambiar a `true` antes de aprobación operativa y contractual.
 
-La comisión enviada al crear la cuenta conectada proviene de `negocio.comision_porcentaje`; si no está configurada o está fuera de 0–100, el onboarding se bloquea. La migración `OnvoMarketplaceConnectedAccounts` agrega la referencia única y el estado, pero no se ha aplicado en Azure.
+La comisión enviada al crear la cuenta conectada proviene de `negocio.comision_porcentaje`; si no está configurada o está fuera de 0–100, el onboarding se bloquea. La migración `OnvoMarketplaceConnectedAccounts` agrega la referencia única y el estado. El arranque UAT del 30 de noviembre de 2026 verificó que `ConstruAppDB` estaba al día; no se configuró una llave ONVO ni se hicieron operaciones reales.
 
 ### Cobros ONVO existentes
 
@@ -84,7 +84,7 @@ Fuentes oficiales consultadas: [marketplaces](https://docs.onvopay.com/payments/
 
 ## Configuración y datos
 
-La migración Sprint4Cesar agrega tablas de preferencias, categorías, especialidades, reclamos, revisiones, contenido y custodia, junto con columnas y versiones en entidades existentes. No se ejecutó en Azure ni en una base compartida.
+La migración Sprint4Cesar agrega tablas de preferencias, categorías, especialidades, reclamos, revisiones, contenido y custodia, junto con columnas y versiones en entidades existentes. El ambiente UAT usa `ConstruAppDB` en Azure SQL; el inicio de la aplicación comprobó mediante EF Core que no había migraciones pendientes. Existe la copia previa `ConstruAppDB-PreSprint4-20261130`, pero su restauración no se ha ensayado.
 
 Antes de aplicarla sobre datos reales, revisar duplicados de Calificaciones por ProyectoId, EvaluadorId y EvaluadoId: la nueva restricción es única y la migración rechaza duplicados sin eliminarlos. Los portafolios existentes quedan Pendiente con historial JSON válido. Solo se conserva como aprobación una carta previamente aceptada y fechada, asociada a un proyecto Completado; no se aprueban proyectos por inferencia.
 
@@ -94,15 +94,18 @@ La fábrica de contexto para herramientas de diseño no requiere claves de JWT, 
 
 ## Validación y límites
 
-- Suite automatizada: 195 aprobadas, 0 fallidas y 0 omitidas; incluye regresiones del Sprint 3, mensajería, gestión de conversaciones, auditoría administrativa, revalidación inmediata de permisos y contrato de ONVO Marketplaces.
+- Suite backend: 196 aprobadas, 0 fallidas y 0 omitidas; incluye regresiones del Sprint 3, mensajería, gestión de conversaciones, auditoría administrativa, revalidación inmediata de permisos y contrato de ONVO Marketplaces.
+- Suite E2E restaurada y ejecutada contra Azure UAT: 19 aprobadas, 0 fallidas y 0 omitidas, en 9 min 21 s. Este resultado automatizado no equivale a aceptación UAT humana.
 - Recorridos HTTP con SQL Server Express aislado: 62 comprobaciones aprobadas, incluyendo controles de acceso, cierre/rechazo/aprobación, PDF, privacidad, reseñas, reclamos, contenido y portafolios.
 - Migración de actualización probada desde RevisionPr19Generaciones en otra base aislada con datos ficticios: aprobaciones conservadas, portafolios pendientes con JSON válido y evaluaciones de cliente protegidas.
 - Escalamiento periódico probado con un reclamo ficticio vencido: se marcó Escalado y se generaron avisos para administración.
 - PDF abierto, extraído y renderizado; publicación de contenido y actualización del menú comprobadas en navegador.
 - Publicación completa de Release aprobada, con aplicación y recursos web incluidos. Modelo EF sin cambios pendientes de migración.
+- Ambiente UAT publicado en `https://construapp-uat-cmuri.azurewebsites.net` sobre App Service Linux F1, con identidad administrada para Azure SQL, HTTPS obligatorio, TLS 1.2, HTTP/2, FTPS deshabilitado y health check en `/api/health`.
+- Verificación posterior al despliegue: interfaz 200, health 200 con `db: connected` y especificación Swagger 200. Se corrigió el contrato multipart de fotografías que impedía generar Swagger.
 - Migración Sprint4Mensajeria generada para conservar por usuario el archivado y la prioridad de cada conversación.
 - CAPP-58 revalida las cuentas autenticadas antes de autorización: una desactivación corta la sesión y los cambios de rol o permisos sustituyen los claims del JWT para la solicitud actual.
 - El widget de mensajería y los contratos API propios pasan ESLint; el build de producción finaliza correctamente. El lint global conserva deuda previa y diagnósticos adicionales en los componentes incorporados desde `main`; no se declaran resueltos en esta entrega.
 - Las dependencias auditadas quedaron sin vulnerabilidades conocidas: se actualizó MailKit a 4.18.2, se fijó System.Security.Cryptography.Pkcs 10.0.15 y se eliminó la referencia obsoleta a SignalR 1.2.11. `npm audit` quedó en 0 vulnerabilidades. El build web conserva únicamente advertencias por tamaño de algunos paquetes.
 
-Las evidencias locales del curso están en `outputs/Sprint4-Implementacion`. Contienen datos ficticios y distinguen las verificaciones repetidas el 30 de noviembre de 2026 de evidencias históricas. Quedan pendientes la revisión humana del código, UAT, despliegue compartido y la confirmación/integración real de ONVO para CAPP-50.
+Las evidencias locales del curso están en `outputs/Sprint4-Implementacion`. Contienen datos ficticios y distinguen las verificaciones repetidas el 30 de noviembre de 2026 de evidencias históricas. El procedimiento operativo del ambiente se documenta en `docs/AZURE_UAT_RUNBOOK.md`. Quedan pendientes la revisión humana del código, los recorridos UAT y la confirmación/integración real de ONVO para CAPP-50.

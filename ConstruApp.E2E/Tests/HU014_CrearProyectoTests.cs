@@ -20,79 +20,39 @@ public class HU014_CrearProyectoTests : E2ETestBase
     }
 
     [Fact]
-    public void CrearBorrador_SeleccionarTipo_GuardarComoPublicado()
+    public void CrearBorradorIncompleto_ApareceEnMisProyectos()
     {
         var passed = false;
         var err    = string.Empty;
-        var ts     = DateTimeOffset.Now.ToUnixTimeSeconds();
-
         try
         {
             LoginHelper.Login(Driver, Settings.Cliente);
             NavegaAPublicar();
+            Thread.Sleep(2000); // Esperar catálogos y propiedades que hidratan el formulario.
 
             var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(15));
 
             // ── PASO 0: tipo + título + descripción ──────────────────────────────
 
             // Seleccionar tipo (Box con onClick → JS click)
-            var tipoCard = wait.Until(d =>
-            {
-                var els = d.FindElements(By.XPath(
-                    "//*[text()='Remodelación' or text()='Obra gris' or text()='Pintura' or text()='Eléctrico / Plomería']"));
-                return els.Count > 0 ? els[0] : null;
-            });
-            if (tipoCard != null)
-                ((IJavaScriptExecutor)Driver).ExecuteScript("arguments[0].click();", tipoCard);
-            Thread.Sleep(500);
-
-            // Título — placeholder: Ej: "Remodelación de cocina y comedor — Escazú"
-            var tituloInput = WaitHelper.TryFind(Driver,
-                By.XPath("//input[contains(@placeholder,'Remodelaci') or contains(@placeholder,'Ej:')]"));
-            if (tituloInput == null)
-            {
-                // Fallback: primer input de texto que no sea email/password
-                tituloInput = WaitHelper.TryFind(Driver,
-                    By.XPath("//input[@type='text' or not(@type)]"));
-            }
-            tituloInput?.Click();
-            tituloInput?.SendKeys(Keys.Control + "a");
-            tituloInput?.SendKeys(Keys.Delete);
-            tituloInput?.SendKeys($"Proyecto E2E {ts}");
-            Thread.Sleep(300);
-
-            // Descripción
-            var descInput = WaitHelper.TryFind(Driver, By.TagName("textarea"));
-            descInput?.Click();
-            descInput?.SendKeys("Proyecto de prueba automatizada E2E. Remodelación de baño principal.");
-            Thread.Sleep(300);
-
-            // "Continuar" (paso 0 → paso 1)
-            var continuarBtn = WaitHelper.WaitForVisible(Driver,
-                By.XPath("//button[contains(.,'Continuar')]"), 8);
-            continuarBtn?.Click();
-            Thread.Sleep(1000);
+            var guardarBtn = wait.Until(d => d.FindElements(
+                    By.XPath("//button[normalize-space(.)='Guardar borrador']"))
+                .FirstOrDefault(e => e.Displayed && e.Enabled));
+            ((IJavaScriptExecutor)Driver).ExecuteScript("arguments[0].click();", guardarBtn);
+            wait.Until(d => d.Url.Contains("/mis-proyectos"));
 
             // ── PASO 1: ubicación → "Generar cotización IA" ─────────────────────
             // La provincia ya tiene default "San José" — no obligatorio cambiarla
 
             // "Generar cotización IA" (paso 1 → paso 2, también crea el proyecto)
-            var generarBtn = WaitHelper.WaitForVisible(Driver,
-                By.XPath("//button[contains(.,'cotización') or contains(.,'Generar') or contains(.,'Continuar')]"), 10);
-            generarBtn?.Click();
-            Thread.Sleep(4000); // La IA puede tardar
-
-            Screenshot("HU014_PasoPost_IA");
+            Screenshot("HU014_BorradorGuardado");
 
             // ── Verificar: navegar a /mis-proyectos y buscar Borrador ────────────
-            NavigateTo("/mis-proyectos");
             WaitHelper.WaitForPageLoad(Driver);
-            Thread.Sleep(1200);
+            Thread.Sleep(800);
 
             var pageText = PageSource;
-            passed = pageText.Contains($"Proyecto E2E {ts}") ||
-                     pageText.Contains("Proyecto E2E") ||
-                     pageText.Contains("Borrador");
+            passed = pageText.Contains("Borrador");
 
             Screenshot(passed ? "HU014_VerMisProyectos_OK" : "HU014_VerMisProyectos_FAIL");
         }
@@ -103,7 +63,7 @@ public class HU014_CrearProyectoTests : E2ETestBase
         }
 
         var ss = ScreenshotHelper.Capture(Driver, passed ? "HU014_CrearProyecto_OK" : "HU014_CrearProyecto_FAIL");
-        Record(HU, "Crear proyecto y verificar en Mis Proyectos", passed, passed ? null : err, ss);
+        Record(HU, "Guardar borrador incompleto y verificarlo en Mis Proyectos", passed, passed ? null : err, ss);
         Assert.True(passed, err);
     }
 

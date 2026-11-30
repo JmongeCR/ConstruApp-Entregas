@@ -27,9 +27,9 @@
     Build y copia del frontend React al publicar en Release.
     Requiere Node.js instalado en la máquina de CI/build.
   -->
-  <Target Name="BuildFrontend" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+  <Target Name="BuildFrontend" AfterTargets="Build" Condition="'$(Configuration)' == 'Release' and '$(SkipFrontendBuild)' != 'true'">
     <Message Text="▶ Instalando dependencias del frontend..." Importance="high" />
-    <Exec Command="npm ci --prefer-offline --no-audit --no-fund" WorkingDirectory="$(MSBuildProjectDirectory)/../ConstruApp.Web" />
+    <Exec Command="npm ci --prefer-offline --no-audit --no-fund" WorkingDirectory="$(MSBuildProjectDirectory)/../ConstruApp.Web" Condition="'$(SkipNpmCi)' != 'true'" />
     <Message Text="▶ Compilando frontend React (producción)..." Importance="high" />
     <Exec Command="npm run build" WorkingDirectory="$(MSBuildProjectDirectory)/../ConstruApp.Web" />
     <Message Text="▶ Copiando dist/ → wwwroot/..." Importance="high" />
