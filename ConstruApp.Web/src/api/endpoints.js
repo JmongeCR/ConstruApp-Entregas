@@ -135,6 +135,8 @@ export const onvoApi = {
   iniciarPago:   (facturaId)       => api.post(`/facturas/${facturaId}/onvo/iniciar`),
   confirmarPago: (facturaId, data) => api.post(`/facturas/${facturaId}/onvo/confirmar`, data),
   guardarLlaves: (data)            => api.put('/perfiles/constructor/mio/onvo-keys', data),
+  estadoMarketplace: ()            => api.get('/onvo/marketplace/mio'),
+  iniciarOnboarding: ()            => api.post('/onvo/marketplace/mio/onboarding'),
 };
 
 // ── Avances de obra ───────────────────────────────────────────────────────────
@@ -175,7 +177,8 @@ export const calificacionesApi = {
 // ── Mensajes / Chat ───────────────────────────────────────────────────────────
 export const mensajesApi = {
   // Widget global
-  conversaciones:   ()              => api.get('/mensajes/conversaciones'),
+  conversaciones:   (params = {})   => api.get('/mensajes/conversaciones', { params }),
+  estadoConversacion:(pid, data)     => api.put(`/mensajes/conversaciones/${pid}/estado`, data),
   getCanalMensajes: (pid, canal)    => api.get(`/mensajes/proyecto/${pid}/canal/${canal}`),
   sendCanal:        (pid, canal, d) => api.post(`/mensajes/proyecto/${pid}/canal/${canal}`, d),
   marcarLeidos:     (pid, canal)    => api.put(`/mensajes/proyecto/${pid}/canal/${canal}/leidos`),
@@ -301,6 +304,8 @@ export const permisosApi = {
 export const auditoriaApi = {
   getLogs:                (params)          => api.get('/auditoria/logs', { params }),
   getModulos:             ()                => api.get('/auditoria/modulos'),
+  getAcciones:            ()                => api.get('/auditoria/acciones'),
+  exportar:               (params)          => api.get('/auditoria/exportar', { params, responseType: 'blob' }),
   getPorUsuario:          (id, params)      => api.get(`/auditoria/usuario/${id}`, { params }),
   getResumen:             ()                => api.get('/auditoria/resumen'),
 };

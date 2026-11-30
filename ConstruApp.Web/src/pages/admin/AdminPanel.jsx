@@ -11,9 +11,7 @@ import DashboardIcon            from '@mui/icons-material/Dashboard';
 import PeopleIcon               from '@mui/icons-material/People';
 import AdminPanelSettingsIcon   from '@mui/icons-material/AdminPanelSettings';
 import BusinessIcon             from '@mui/icons-material/Business';
-import FolderIcon               from '@mui/icons-material/Folder';
 import SecurityIcon             from '@mui/icons-material/Security';
-import HistoryIcon              from '@mui/icons-material/History';
 import SettingsIcon             from '@mui/icons-material/Settings';
 import BlockIcon                from '@mui/icons-material/Block';
 import CheckCircleIcon          from '@mui/icons-material/CheckCircle';
@@ -45,10 +43,7 @@ import GroupAddIcon             from '@mui/icons-material/GroupAdd';
 import AddBusinessIcon          from '@mui/icons-material/AddBusiness';
 import PersonRemoveIcon         from '@mui/icons-material/PersonRemove';
 import DeleteIcon               from '@mui/icons-material/Delete';
-import Accordion                from '@mui/material/Accordion';
-import AccordionSummary         from '@mui/material/AccordionSummary';
-import AccordionDetails         from '@mui/material/AccordionDetails';
-import ExpandMoreIcon           from '@mui/icons-material/ExpandMore';
+import DownloadIcon             from '@mui/icons-material/Download';
 import {
   adminApi, permisosApi, auditoriaApi, configuracionApi,
 } from '../../api/endpoints';
@@ -192,7 +187,7 @@ function TabUsuarios() {
         adminApi.getUsuarios(params),
         empresas.length ? Promise.resolve({ data: [] }) : adminApi.getEmpresas(),
       ]);
-      setData(usRes.data.data ?? usRes.data);
+      setData(usRes.data.data ?? usRes.data.items ?? usRes.data);
       if (!empresas.length && empRes.data.length) setEmpresas(empRes.data);
     } finally { setLoading(false); }
   }, [buscar, rolFilt, activoFilt, empresaFilt, empresas.length]);
@@ -229,6 +224,16 @@ function TabUsuarios() {
     setEditUser(u);
     setEditForm({ nombre: u.nombre, telefono: u.telefono || '', rol: u.rol, activo: u.activo, empresaId: u.empresaId || '' });
     setEditOpen(true);
+  };
+
+  const cambiarRol = async (u, rol) => {
+    try {
+      await adminApi.cambiarRol(u.id, rol);
+      showFeedback(`Rol de ${u.nombre} actualizado a ${rol}.`);
+      cargar();
+    } catch (e) {
+      showFeedback(e.response?.data?.message || 'No se pudo cambiar el rol.', 'error');
+    }
   };
 
   const handleEditar = async () => {
@@ -358,10 +363,10 @@ function TabUsuarios() {
                   </Stack>
                 </TableCell>
                 <TableCell>
-                  <Chip label={u.rol} size="small"
-                    color={u.rol === 'Admin' ? 'error' : u.rol === 'Constructor' ? 'primary' : 'default'}
-                    sx={{ fontWeight: 600 }}
-                  />
+                  <Select size="small" value={u.rol} onChange={e => cambiarRol(u, e.target.value)}
+                    sx={{ minWidth: 130, fontSize: 12, fontWeight: 600 }}>
+                    {ROLES.map(r => <MenuItem key={r} value={r}>{r}</MenuItem>)}
+                  </Select>
                 </TableCell>
                 <TableCell>
                   {u.nombreEmpresa ? (
@@ -1401,7 +1406,9 @@ function TabAuditoria() {
   const [total, setTotal]       = useState(0);
   const [loading, setLoading]   = useState(false);
   const [modulos, setModulos]   = useState([]);
+  const [acciones, setAcciones] = useState([]);
   const [modFilt, setModFilt]   = useState('');
+  const [accionFilt, setAccionFilt] = useState('');
   const [buscar, setBuscar]     = useState('');
   const [page, setPage]         = useState(1);
 
@@ -1409,19 +1416,39 @@ function TabAuditoria() {
     setLoading(true);
     const params = { page, limit: 50 };
     if (modFilt) params.modulo = modFilt;
+    if (accionFilt) params.accion = accionFilt;
     if (buscar)  params.buscar = buscar;
     try {
-      const [logRes, modRes] = await Promise.all([
+      const [logRes, modRes, accionRes] = await Promise.all([
         auditoriaApi.getLogs(params),
-        modulos.length ? Promise.resolve({ data: modulos }) : auditoriaApi.getModulos(),
+        auditoriaApi.getModulos(),
+        auditoriaApi.getAcciones(),
       ]);
       setData(logRes.data.data ?? []);
       setTotal(logRes.data.total ?? 0);
-      if (!modulos.length) setModulos(modRes.data);
+      setModulos(modRes.data);
+      setAcciones(accionRes.data);
     } finally { setLoading(false); }
-  }, [page, modFilt, buscar]);
+  }, [page, modFilt, accionFilt, buscar]);
 
-  useEffect(() => { cargar(); }, [cargar]);
+  useEffect(() => {
+    const initialLoad = setTimeout(cargar, 0);
+    return () => clearTimeout(initialLoad);
+  }, [cargar]);
+
+  const exportar = async () => {
+    const params = {};
+    if (modFilt) params.modulo = modFilt;
+    if (accionFilt) params.accion = accionFilt;
+    if (buscar) params.buscar = buscar;
+    const { data } = await auditoriaApi.exportar(params);
+    const url = URL.createObjectURL(data);
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = `auditoria-${new Date().toISOString().slice(0, 10)}.csv`;
+    enlace.click();
+    URL.revokeObjectURL(url);
+  };
 
   const accionColor = (a) => {
     if (!a) return 'default';
@@ -1446,7 +1473,15 @@ function TabAuditoria() {
             {modulos.map(m => <MenuItem key={m} value={m}>{m}</MenuItem>)}
           </Select>
         </FormControl>
+        <FormControl size="small" sx={{ minWidth: 190 }}>
+          <InputLabel>Acción</InputLabel>
+          <Select value={accionFilt} label="Acción" onChange={e => { setAccionFilt(e.target.value); setPage(1); }}>
+            <MenuItem value="">Todas</MenuItem>
+            {acciones.map(a => <MenuItem key={a} value={a}>{a}</MenuItem>)}
+          </Select>
+        </FormControl>
         <IconButton onClick={cargar} size="small"><RefreshIcon /></IconButton>
+        <Button variant="outlined" size="small" startIcon={<DownloadIcon />} onClick={exportar}>Exportar CSV</Button>
         <Typography variant="caption" color="text.secondary">{total} registros</Typography>
       </Stack>
 

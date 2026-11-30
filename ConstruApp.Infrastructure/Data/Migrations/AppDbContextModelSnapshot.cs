@@ -736,6 +736,41 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                     b.ToTable("EspecialidadesCategoria");
                 });
 
+            modelBuilder.Entity("ConstruApp.Core.Entities.EstadoConversacionUsuario", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Archivada")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("FechaActualizacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("Prioritaria")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ProyectoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProyectoId");
+
+                    b.HasIndex("UsuarioId", "ProyectoId")
+                        .IsUnique();
+
+                    b.HasIndex("UsuarioId", "Archivada", "Prioritaria");
+
+                    b.ToTable("EstadosConversacionUsuario");
+                });
+
             modelBuilder.Entity("ConstruApp.Core.Entities.Factura", b =>
                 {
                     b.Property<int>("Id")
@@ -1529,6 +1564,17 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<DateTime?>("OnvoAccountSyncUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("OnvoConnectedAccountId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("OnvoConnectedAccountStatus")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<string>("OnvoPublicKey")
                         .HasColumnType("nvarchar(max)");
 
@@ -1573,6 +1619,10 @@ namespace ConstruApp.Infrastructure.Data.Migrations
 
                     b.HasIndex("UsuarioId")
                         .IsUnique();
+
+                    b.HasIndex("OnvoConnectedAccountId")
+                        .IsUnique()
+                        .HasFilter("[OnvoConnectedAccountId] IS NOT NULL");
 
                     b.ToTable("PerfilesConstructor");
                 });
@@ -2660,6 +2710,25 @@ namespace ConstruApp.Infrastructure.Data.Migrations
                         .HasForeignKey("PerfilConstructorId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ConstruApp.Core.Entities.EstadoConversacionUsuario", b =>
+                {
+                    b.HasOne("ConstruApp.Core.Entities.Proyecto", "Proyecto")
+                        .WithMany()
+                        .HasForeignKey("ProyectoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ConstruApp.Core.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Proyecto");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("ConstruApp.Core.Entities.Factura", b =>

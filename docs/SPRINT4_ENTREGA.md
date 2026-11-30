@@ -8,16 +8,21 @@ Se implementan las historias asignadas a César en una rama independiente sobre 
 | --- | --- |
 | CAPP-41 | Preferencias por cuenta, generación de avisos respetando preferencias, contador de todas las páginas, consulta periódica, aislamiento entre usuarios y errores con reintento. |
 | CAPP-42 | Entrega por el constructor contratado; validación de fases, tareas y avance; estado Entregado y aviso al cliente. |
+| CAPP-43 | Aprobación expresa del trabajo por el cliente tras revisar la entrega; registra fecha, completa el proyecto, notifica a la empresa y deja auditoría. |
 | CAPP-44 | Rechazo exclusivo del cliente con motivo obligatorio, historial, aviso y retorno a EnCurso. |
 | CAPP-45 | Carta posterior a aprobación, documento conservado, generación idempotente y descarga PDF autenticada. Se preservan aceptaciones históricas registradas. |
+| CAPP-46 | Mensajería autenticada por proyecto y canal, con control de participantes, mensajes no leídos, notificación al destinatario, auditoría y adjuntos PDF validados hasta 5 MB. |
 | CAPP-47 | Privacidad por cuenta aplicada en el servidor a los contactos e identificación de perfiles públicos. El propietario y administración conservan acceso. |
-| CAPP-50 | Motor de verificación, retención, liberación, límites, comisión registrada, idempotencia y aviso tras 15 días. **La conexión a custodia real permanece pendiente de confirmación contractual y técnica con ONVO. El proveedor registrado bloquea las operaciones.** |
+| CAPP-48 | Bandeja de conversaciones activas/archivadas, filtro por proyecto y prioridad por usuario. El archivado se habilita únicamente al completar el proyecto. |
+| CAPP-50 | Motor de verificación, retención, liberación, límites, comisión registrada, idempotencia y aviso tras 15 días. Se agregó la integración de ONVO Marketplaces en modo seguro: cuenta primaria del servidor, cuenta conectada única por constructor, onboarding alojado y sincronización de estado. **La custodia real permanece bloqueada: ONVO liquida un cobro exitoso automáticamente y la captura manual es una autorización de tarjeta que puede expirar, no custodia contractual.** |
 | CAPP-53 | Calificación del cliente por el constructor contratado tras cierre aprobado; estrellas 1–5, comentario, edición durante siete días y visibilidad restringida a proveedores/administración. |
 | CAPP-54 | Una respuesta pública por reseña, exclusiva del proveedor evaluado y con texto obligatorio. |
 | CAPP-56 | Cola de revisión por antigüedad, aprobación/publicación, rechazo con motivo, corrección y reenvío con historial. Los portafolios anteriores requieren revisión. |
 | CAPP-57 | Categorías persistentes, nombres únicos, edición y desactivación conservando referencias. Catálogo integrado en proyectos y especialidades del constructor. |
+| CAPP-58 | Cambio de rol desde administración, con validación del rol, protección del último administrador activo, aviso al usuario y auditoría del valor anterior y nuevo. Cada solicitud autenticada revalida estado, rol y permisos contra la base para aplicar cambios incluso a JWT ya emitidos. |
 | CAPP-59 | Reclamos entre las partes contratadas, evidencias, resolución con acción tomada, historial y avisos. Proceso periódico de escalamiento de vencidos con prioridad alta. |
 | CAPP-62 | Edición, publicación y desactivación de páginas de texto; menú y rutas públicas; historial de versiones. |
+| CAPP-64 | Bitácora administrativa paginada, búsqueda, filtro exacto por acción y módulo, y exportación CSV con neutralización de fórmulas. |
 | CAPP-65 | Parámetros operativos validados, métodos de pago, límites, máximo de propuestas, plazo de reclamos y restauración auditada de originales. |
 
 ## Interfaz y contratos de integración
@@ -57,6 +62,18 @@ El motor exige referencia, proyecto, cliente, constructor, moneda y monto verifi
 
 Las pruebas usan un proveedor sustituido únicamente en el proyecto de pruebas, sin registrarlo en la aplicación. No acreditan custodia ni conexión bancaria real.
 
+### Integración de ONVO Marketplaces
+
+El backend incorpora un cliente tipado para crear y consultar cuentas conectadas y regenerar el enlace de onboarding. El constructor abre el onboarding alojado por ONVO desde su perfil; ConstruApp conserva únicamente el identificador, estado y fecha de sincronización de la cuenta. El enlace de onboarding no se registra en logs.
+
+La cuenta primaria usa una Secret API Key mantenida exclusivamente en la configuración del servidor. Variables esperadas:
+
+- `Onvo__Marketplace__SecretKey`: llave secreta de la cuenta primaria. Para validación local debe ser `onvo_test_secret_key_...`.
+- `Onvo__Marketplace__BaseUrl`: opcional; por defecto `https://api.onvopay.com/v1/`.
+- `Onvo__Marketplace__PermitirModoLive`: `false` por defecto. No cambiar a `true` antes de aprobación operativa y contractual.
+
+La comisión enviada al crear la cuenta conectada proviene de `negocio.comision_porcentaje`; si no está configurada o está fuera de 0–100, el onboarding se bloquea. La migración `OnvoMarketplaceConnectedAccounts` agrega la referencia única y el estado, pero no se ha aplicado en Azure.
+
 ### Cobros ONVO existentes
 
 Se conserva el flujo de enlaces existente, con control del cliente de la factura, método habilitado y límite. La confirmación antigua que aceptaba una referencia del navegador sin comprobar el cobro se sustituye por consulta al servidor de ONVO: exige intención exitosa, monto recibido, moneda y metadata.facturaId coincidentes. Si la pasarela no devuelve esa vinculación, se rechaza el registro.
@@ -77,13 +94,15 @@ La fábrica de contexto para herramientas de diseño no requiere claves de JWT, 
 
 ## Validación y límites
 
-- Suite automatizada: 179 aprobadas, 0 fallidas y 0 omitidas; incluye regresiones del Sprint 3 y escenarios nuevos.
+- Suite automatizada: 195 aprobadas, 0 fallidas y 0 omitidas; incluye regresiones del Sprint 3, mensajería, gestión de conversaciones, auditoría administrativa, revalidación inmediata de permisos y contrato de ONVO Marketplaces.
 - Recorridos HTTP con SQL Server Express aislado: 62 comprobaciones aprobadas, incluyendo controles de acceso, cierre/rechazo/aprobación, PDF, privacidad, reseñas, reclamos, contenido y portafolios.
 - Migración de actualización probada desde RevisionPr19Generaciones en otra base aislada con datos ficticios: aprobaciones conservadas, portafolios pendientes con JSON válido y evaluaciones de cliente protegidas.
 - Escalamiento periódico probado con un reclamo ficticio vencido: se marcó Escalado y se generaron avisos para administración.
 - PDF abierto, extraído y renderizado; publicación de contenido y actualización del menú comprobadas en navegador.
 - Publicación completa de Release aprobada, con aplicación y recursos web incluidos. Modelo EF sin cambios pendientes de migración.
-- Archivos nuevos de interfaz sin errores de ESLint. Persisten diagnósticos anteriores en Configuracion, FacturaDetalle y la advertencia de exportación del contexto. Se contrastaron contra origin/main.
-- Persisten advertencias previas de dependencias y tamaño de paquetes web.
+- Migración Sprint4Mensajeria generada para conservar por usuario el archivado y la prioridad de cada conversación.
+- CAPP-58 revalida las cuentas autenticadas antes de autorización: una desactivación corta la sesión y los cambios de rol o permisos sustituyen los claims del JWT para la solicitud actual.
+- El widget de mensajería y los contratos API modificados pasan ESLint; el build de producción finaliza correctamente. El lint global conserva 179 diagnósticos de deuda previa distribuidos en el frontend, ocho de ellos en secciones anteriores de AdminPanel; no se declaran resueltos en esta entrega.
+- Las dependencias auditadas quedaron sin vulnerabilidades conocidas: se actualizó MailKit a 4.18.2, se fijó System.Security.Cryptography.Pkcs 10.0.15 y se eliminó la referencia obsoleta a SignalR 1.2.11. `npm audit` quedó en 0 vulnerabilidades. El build web conserva únicamente advertencias por tamaño de algunos paquetes.
 
-Las evidencias locales del curso están en outputs/Sprint4-Implementacion. Contienen datos ficticios. Quedan pendientes la revisión del código, UAT humano, despliegue compartido y la confirmación/integración real de ONVO para CAPP-50.
+Las evidencias locales del curso están en `outputs/Sprint4-Implementacion`. Contienen datos ficticios y distinguen las verificaciones repetidas el 30 de noviembre de 2026 de evidencias históricas. Quedan pendientes la revisión humana del código, UAT, despliegue compartido y la confirmación/integración real de ONVO para CAPP-50.

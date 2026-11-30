@@ -25,6 +25,7 @@ public partial class AppDbContext : IdentityDbContext<Usuario, IdentityRole<int>
     public DbSet<PortafolioItem>    PortafolioItems     => Set<PortafolioItem>();
     public DbSet<Calificacion>      Calificaciones      => Set<Calificacion>();
     public DbSet<Mensaje>               Mensajes              => Set<Mensaje>();
+    public DbSet<EstadoConversacionUsuario> EstadosConversacionUsuario => Set<EstadoConversacionUsuario>();
     public DbSet<AvanceObra>            AvancesObra           => Set<AvanceObra>();
     public DbSet<FotoAvance>            FotosAvance           => Set<FotoAvance>();
     public DbSet<Empleado>              Empleados             => Set<Empleado>();
@@ -258,6 +259,10 @@ public partial class AppDbContext : IdentityDbContext<Usuario, IdentityRole<int>
             e.Property(p => p.Instagram).HasMaxLength(150);
             e.Property(p => p.CalificacionPromedio).HasColumnType("decimal(3,2)");
             e.Property(p => p.TasaIVA).HasColumnType("decimal(18,2)");
+            e.Property(p => p.OnvoConnectedAccountId).HasMaxLength(100);
+            e.Property(p => p.OnvoConnectedAccountStatus).HasMaxLength(50);
+            e.HasIndex(p => p.OnvoConnectedAccountId).IsUnique()
+                .HasFilter("[OnvoConnectedAccountId] IS NOT NULL");
 
             e.HasOne(p => p.Usuario)
              .WithOne(u => u.PerfilConstructor)
@@ -378,6 +383,23 @@ public partial class AppDbContext : IdentityDbContext<Usuario, IdentityRole<int>
              .HasForeignKey(m => m.DestinatarioId)
              .OnDelete(DeleteBehavior.Restrict)
              .IsRequired(false);
+        });
+
+        builder.Entity<EstadoConversacionUsuario>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.UsuarioId, x.ProyectoId }).IsUnique();
+            e.HasIndex(x => new { x.UsuarioId, x.Archivada, x.Prioritaria });
+
+            e.HasOne(x => x.Usuario)
+             .WithMany()
+             .HasForeignKey(x => x.UsuarioId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(x => x.Proyecto)
+             .WithMany()
+             .HasForeignKey(x => x.ProyectoId)
+             .OnDelete(DeleteBehavior.Cascade);
         });
 
         // ── AvanceObra ────────────────────────────────────────────────────────
