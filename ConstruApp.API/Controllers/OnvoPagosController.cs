@@ -20,7 +20,9 @@ public sealed class OnvoPagosController(
     IUnitOfWork uow,
     IHttpClientFactory httpFactory,
     IConfiguration config,
-    ILogger<OnvoPagosController> logger) : ControllerBase
+    ILogger<OnvoPagosController> logger,
+    IOnvoMarketplaceClient marketplace,
+    OnvoCheckoutReconciler reconciler) : ControllerBase
 {
     private int UserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -43,61 +45,69 @@ public sealed class OnvoPagosController(
             return BadRequest(new { message = "La factura supera el límite por pago configurado." });
         if (saldo <= 0) return BadRequest(new { message = "La factura ya está saldada." });
 
-        // Obtener claves ONVO del constructor que emitió la factura
+        // El cobro se crea con la llave primaria y se enruta a la cuenta conectada.
         var perfil = await uow.PerfilesConstructor.GetByIdAsync(factura.ConstructorId);
         if (perfil is null) return StatusCode(503, new { message = "Perfil del constructor no encontrado." });
+        if (string.IsNullOrWhiteSpace(perfil.OnvoConnectedAccountId))
+            return StatusCode(503, new { message = "El constructor debe conectar su cuenta ONVO Marketplace." });
 
-        var secretKey = Descifrar(perfil.OnvoSecretKeyEncriptado);
-        var publicKey = perfil.OnvoPublicKey;
-
-        if (string.IsNullOrWhiteSpace(secretKey) || string.IsNullOrWhiteSpace(publicKey))
-            return StatusCode(503, new { message = "El constructor no ha configurado su pasarela de pagos. Contactá al constructor para coordinar el pago." });
-
-        // Crear Payment Link en ONVO
-        using var http = httpFactory.CreateClient();
-        http.Timeout = TimeSpan.FromSeconds(20);
-        using var req = new HttpRequestMessage(HttpMethod.Post, "https://api.onvopay.com/v1/payment-links");
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secretKey);
-        req.Content = JsonContent.Create(new
+        var frontend = config["Frontend:BaseUrl"];
+        if (!Uri.TryCreate(frontend, UriKind.Absolute, out var frontendUri) || frontendUri.Scheme != Uri.UriSchemeHttps)
         {
-            metadata = new { facturaId = facturaId.ToString() },
-            lineItems = new[]
-            {
-                new {
-                    priceData = new {
-                        type       = "one_time",
-                        currency   = "CRC",
-                        unitAmount = (long)Math.Round(saldo * 100),
-                        productData = new {
-                            name        = $"Factura {factura.Numero}",
-                            description = factura.Concepto ?? factura.Numero,
-                        },
-                    },
-                    quantity = 1,
-                }
-            },
-        });
+            var origin = $"{Request.Scheme}://{Request.Host}";
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out frontendUri) || frontendUri.Scheme != Uri.UriSchemeHttps)
+                return StatusCode(503, new { message = "Configurá una URL pública HTTPS para retornar desde ONVO." });
+        }
+        var baseUrl = frontendUri.ToString().TrimEnd('/');
 
         try
         {
-            using var res = await http.SendAsync(req, ct);
-            var rawBody = await res.Content.ReadAsStringAsync(ct);
-            if (!res.IsSuccessStatusCode)
-            {
-                logger.LogWarning("ONVO devolvió {Status} al crear el enlace.", (int)res.StatusCode);
-                return StatusCode(502, new { message = "Error al conectar con la pasarela de pagos. Intentá de nuevo." });
-            }
+            var cuenta = await marketplace.ObtenerCuenta(perfil.OnvoConnectedAccountId, ct);
+            perfil.OnvoConnectedAccountStatus = cuenta.Estado;
+            perfil.OnvoAccountSyncUtc = DateTime.UtcNow;
+            await uow.SaveChangesAsync();
+            if (cuenta.Estado != "active")
+                return StatusCode(503, new { message = "La cuenta ONVO del constructor todavía no está activa." });
 
-
-            var link = System.Text.Json.JsonSerializer.Deserialize<OnvoLinkResponse>(rawBody, System.Text.Json.JsonSerializerOptions.Web);
-            if (link?.Url is null) return StatusCode(502, new { message = "Respuesta inválida de la pasarela." });
-
-            return Ok(new { url = link.Url, linkId = link.Id });
+            var checkout = await marketplace.CrearCheckout(
+                cuenta.Id, factura.Id, factura.Numero,
+                factura.Concepto ?? $"Factura {factura.Numero}", saldo,
+                $"{baseUrl}/facturacion/{facturaId}?onvo=success",
+                $"{baseUrl}/facturacion/{facturaId}?onvo=cancel",
+                ct);
+            return Ok(new { url = checkout.Url, sessionId = checkout.Id, modo = checkout.Modo });
         }
-        catch (Exception ex)
+        catch (OnvoMarketplaceException ex)
         {
-            logger.LogWarning(ex, "Error al llamar ONVO para factura {Id}.", facturaId);
-            return StatusCode(503, new { message = "Pasarela de pagos no disponible. Intentá más tarde." });
+            logger.LogWarning("ONVO Marketplace rechazó el Checkout de la factura {Id}: {Message}", facturaId, ex.Message);
+            return StatusCode(ex.Status == System.Net.HttpStatusCode.ServiceUnavailable ? 503 : 502,
+                new { message = "No fue posible crear el Checkout de ONVO." });
+        }
+    }
+
+    // POST api/facturas/{facturaId}/onvo/confirmar-checkout
+    [HttpPost("confirmar-checkout")]
+    public async Task<IActionResult> ConfirmarCheckout(int facturaId, ConfirmarCheckoutRequest body, CancellationToken ct)
+    {
+        var factura = await uow.Facturas.GetByIdAsync(facturaId);
+        if (factura is null) return NotFound(new { message = "Factura no encontrada." });
+        var proyecto = await uow.Proyectos.GetByIdAsync(factura.ProyectoId);
+        if (proyecto?.ClienteId != UserId) return Forbid();
+        try
+        {
+            var resultado = await reconciler.Reconciliar(body.SessionId, facturaId, null, ct);
+            return Ok(new { message = resultado.YaRegistrado ? "Pago ya registrado." : "Pago confirmado con ONVO.",
+                estado = resultado.EstadoFactura, yaRegistrado = resultado.YaRegistrado });
+        }
+        catch (OnvoCheckoutException ex)
+        {
+            return StatusCode(ex.StatusCode, new { message = ex.Message });
+        }
+        catch (OnvoMarketplaceException ex)
+        {
+            logger.LogWarning("ONVO no permitió verificar el Checkout de la factura {Id}: {Message}", facturaId, ex.Message);
+            return StatusCode(ex.Status == System.Net.HttpStatusCode.ServiceUnavailable ? 503 : 502,
+                new { message = "No fue posible verificar el Checkout con ONVO." });
         }
     }
 
@@ -199,7 +209,7 @@ public sealed class OnvoPagosController(
         return Encoding.UTF8.GetBytes(raw.PadRight(32)[..32]);
     }
 
-    private sealed record OnvoLinkResponse(string? Id, string? Url);
     public sealed record ConfirmarPagoRequest(string PaymentLinkId, string? PaymentIntentId = null);
+    public sealed record ConfirmarCheckoutRequest(string SessionId);
     public sealed record LlavesOnvoRequest(string? SecretKey, string? PublicKey);
 }

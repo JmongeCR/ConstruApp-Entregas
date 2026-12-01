@@ -334,9 +334,11 @@ public sealed class Sprint4Tests
         if(caso=="Deshabilitado") f.Db.Configuraciones.Add(new ConfiguracionGlobal { Clave="pagos.Tarjeta.habilitado",Valor="false" });
         await f.Db.SaveChangesAsync();
         var http=new Mock<IHttpClientFactory>(MockBehavior.Strict);
+        var marketplace = Mock.Of<IOnvoMarketplaceClient>();
         var c=new OnvoPagosController(new UnitOfWork(f.Db),http.Object,
             new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(),
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<OnvoPagosController>.Instance)
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<OnvoPagosController>.Instance,
+            marketplace, new OnvoCheckoutReconciler(f.Db, marketplace, f.Clock))
             { ControllerContext=Contexto(caso=="Ajeno"?Ajeno:Cliente) };
         var resultado=await c.Confirmar(1,new("enlace",caso=="SinReferencia"?null:"intencion"),f.Db,default);
         var obtenido=resultado switch { ObjectResult o => o.StatusCode, StatusCodeResult r=>r.StatusCode,ForbidResult=>403,_=>null };

@@ -9,6 +9,7 @@ public sealed class OnvoMarketplaceOptions
 {
     public string BaseUrl { get; set; } = "https://api.onvopay.com/v1/";
     public string? SecretKey { get; set; }
+    public string? WebhookSecret { get; set; }
     public bool PermitirModoLive { get; set; }
 }
 
@@ -20,6 +21,19 @@ public sealed record OnvoCuentaConectada(
     decimal ComisionPorcentaje,
     string? OnboardingUrl = null);
 
+public sealed record OnvoCheckoutCreado(string Id, string Url, string Modo);
+
+public sealed record OnvoCheckoutVerificado(
+    string Id,
+    string Modo,
+    string Estado,
+    string EstadoPago,
+    long MontoTotal,
+    string Moneda,
+    string? PaymentIntentId,
+    string? CuentaConectadaId,
+    IReadOnlyDictionary<string, string> Metadata);
+
 public interface IOnvoMarketplaceClient
 {
     bool Configurado { get; }
@@ -27,6 +41,10 @@ public interface IOnvoMarketplaceClient
     Task<OnvoCuentaConectada> CrearCuenta(string nombreEmpresa, decimal comisionPorcentaje, CancellationToken ct);
     Task<OnvoCuentaConectada> ObtenerCuenta(string cuentaId, CancellationToken ct);
     Task<string> CrearEnlaceOnboarding(string cuentaId, CancellationToken ct);
+    Task<OnvoCheckoutCreado> CrearCheckout(
+        string cuentaId, int facturaId, string numeroFactura, string descripcion,
+        decimal montoCrc, string successUrl, string cancelUrl, CancellationToken ct);
+    Task<OnvoCheckoutVerificado> ObtenerCheckout(string checkoutId, CancellationToken ct);
 }
 
 public sealed class OnvoMarketplaceClient(
@@ -74,6 +92,67 @@ public sealed class OnvoMarketplaceClient(
             throw new OnvoMarketplaceException(HttpStatusCode.BadGateway, null,
                 "ONVO no devolvió el enlace de onboarding esperado.");
         return url.GetString()!;
+    }
+
+    public async Task<OnvoCheckoutCreado> CrearCheckout(
+        string cuentaId, int facturaId, string numeroFactura, string descripcion,
+        decimal montoCrc, string successUrl, string cancelUrl, CancellationToken ct)
+    {
+        ExigirConfiguracion();
+        if (string.IsNullOrWhiteSpace(cuentaId)) throw new ArgumentException("La cuenta conectada es requerida.", nameof(cuentaId));
+        if (montoCrc <= 0) throw new ArgumentOutOfRangeException(nameof(montoCrc));
+        if (!Uri.TryCreate(successUrl, UriKind.Absolute, out var success) || success.Scheme != Uri.UriSchemeHttps)
+            throw new ArgumentException("La URL de retorno debe usar HTTPS.", nameof(successUrl));
+        if (!Uri.TryCreate(cancelUrl, UriKind.Absolute, out var cancel) || cancel.Scheme != Uri.UriSchemeHttps)
+            throw new ArgumentException("La URL de cancelación debe usar HTTPS.", nameof(cancelUrl));
+
+        var centimos = checked((long)Math.Round(montoCrc * 100m, MidpointRounding.AwayFromZero));
+        using var request = CrearRequest(HttpMethod.Post, "checkout/sessions/one-time-link");
+        request.Content = JsonContent.Create(new
+        {
+            onBehalfOf = cuentaId,
+            lineItems = new[]
+            {
+                new { quantity = 1, unitAmount = centimos, currency = "CRC", description = descripcion }
+            },
+            redirectUrl = successUrl,
+            cancelUrl,
+            metadata = new Dictionary<string, string>
+            {
+                ["facturaId"] = facturaId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["numeroFactura"] = numeroFactura
+            }
+        });
+        using var response = await Enviar(request, ct);
+        var json = await LeerJson(response, ct);
+        string Requerido(string nombre) => json.TryGetProperty(nombre, out var value) &&
+            value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())
+                ? value.GetString()!
+                : throw new OnvoMarketplaceException(HttpStatusCode.BadGateway, null,
+                    $"ONVO omitió el campo {nombre}.");
+        return new OnvoCheckoutCreado(Requerido("id"), Requerido("url"),
+            json.TryGetProperty("mode", out var mode) ? mode.GetString() ?? "test" : "test");
+    }
+
+    public async Task<OnvoCheckoutVerificado> ObtenerCheckout(string checkoutId, CancellationToken ct)
+    {
+        ExigirConfiguracion();
+        using var request = CrearRequest(HttpMethod.Get,
+            "checkout/sessions/" + Uri.EscapeDataString(checkoutId));
+        using var response = await Enviar(request, ct);
+        var json = await LeerJson(response, ct);
+        string Texto(string nombre) => json.TryGetProperty(nombre, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? string.Empty : string.Empty;
+        var metadata = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (json.TryGetProperty("metadata", out var meta) && meta.ValueKind == JsonValueKind.Object)
+            foreach (var item in meta.EnumerateObject())
+                if (item.Value.ValueKind == JsonValueKind.String && item.Value.GetString() is { } value)
+                    metadata[item.Name] = value;
+
+        return new OnvoCheckoutVerificado(
+            Texto("id"), Texto("mode"), Texto("status"), Texto("paymentStatus"),
+            json.TryGetProperty("amountTotal", out var amount) && amount.TryGetInt64(out var total) ? total : 0,
+            Texto("currency"), Texto("paymentIntentId"), Texto("onBehalfOfId"), metadata);
     }
 
     private HttpRequestMessage CrearRequest(HttpMethod method, string relativeUrl)

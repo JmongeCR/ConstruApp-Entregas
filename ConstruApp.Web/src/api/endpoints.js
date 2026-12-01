@@ -133,6 +133,7 @@ export const facturasApi = {
 // ── ONVO Pay ──────────────────────────────────────────────────────────────────
 export const onvoApi = {
   iniciarPago:   (facturaId)       => api.post(`/facturas/${facturaId}/onvo/iniciar`),
+  confirmarCheckout: (facturaId, data) => api.post(`/facturas/${facturaId}/onvo/confirmar-checkout`, data),
   confirmarPago: (facturaId, data) => api.post(`/facturas/${facturaId}/onvo/confirmar`, data),
   guardarLlaves: (data)            => api.put('/perfiles/constructor/mio/onvo-keys', data),
   estadoMarketplace: ()            => api.get('/onvo/marketplace/mio'),

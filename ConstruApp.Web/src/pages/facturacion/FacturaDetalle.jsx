@@ -201,7 +201,7 @@ export default function FacturaDetalle() {
   const [confirm, setConfirm] = useState({ open: false, type: '', pagoId: null });
   const [toast,   setToast]   = useState({ open: false, msg: '', severity: 'success' });
   const [modalOnvo,    setModalOnvo]    = useState(false);
-  const [onvoLink,     setOnvoLink]     = useState(null);   // { url, linkId }
+  const [onvoLink,     setOnvoLink]     = useState(null);   // { url, sessionId, modo }
   const [loadingOnvo,  setLoadingOnvo]  = useState(false);
   const [copied,       setCopied]       = useState(false);
 
@@ -256,6 +256,20 @@ export default function FacturaDetalle() {
     } catch {
       notify('No se pudo copiar. Copiá el link manualmente.', 'warning');
     }
+  };
+
+  const handleConfirmarCheckout = async () => {
+    if (!onvoLink?.sessionId) return;
+    setLoadingOnvo(true);
+    try {
+      const { data } = await onvoApi.confirmarCheckout(id, { sessionId: onvoLink.sessionId });
+      notify(data.message || 'Pago confirmado con ONVO.');
+      setModalOnvo(false);
+      setOnvoLink(null);
+      cargar();
+    } catch (err) {
+      notify(err.response?.data?.message || 'ONVO todavía no confirma el pago.', 'warning');
+    } finally { setLoadingOnvo(false); }
   };
 
   const handleEliminarPago = async () => {
@@ -697,13 +711,16 @@ export default function FacturaDetalle() {
               Abrir en ONVO
             </Button>
           </Box>
-          <Typography fontSize={11.5} color="text.disabled" sx={{ textAlign: 'center' }}>
-            Una vez que el cliente pague, registrá el pago manualmente con "Registrar pago".
-          </Typography>
+          <Alert severity="info" sx={{ fontSize: 11.5 }}>
+            El webhook de ONVO registra el pago automáticamente. Si acabás de pagarlo, también podés verificarlo ahora.
+          </Alert>
         </DialogContent>
         <DialogActions sx={{ px: 2.5, pb: 2 }}>
           <Button size="small" onClick={() => { setModalOnvo(false); setOnvoLink(null); }}>
             Cerrar
+          </Button>
+          <Button size="small" variant="contained" onClick={handleConfirmarCheckout} disabled={loadingOnvo}>
+            {loadingOnvo ? 'Verificando…' : 'Verificar pago'}
           </Button>
         </DialogActions>
       </Dialog>
