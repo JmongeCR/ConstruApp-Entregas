@@ -230,6 +230,27 @@ var proveedorWeb = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(r
 app.Environment.WebRootPath = raizWeb;
 app.Environment.WebRootFileProvider = proveedorWeb;
 app.Lifetime.ApplicationStopped.Register(proveedorWeb.Dispose);
+app.Use(async (context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        var path = context.Request.Path.Value ?? string.Empty;
+        if (path.Equals("/sw.js", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/index.html", StringComparison.OrdinalIgnoreCase) ||
+            !Path.HasExtension(path))
+        {
+            context.Response.Headers.CacheControl = "no-store, no-cache, must-revalidate, max-age=0";
+            context.Response.Headers.Pragma = "no-cache";
+            context.Response.Headers.Expires = "0";
+        }
+        else if (path.StartsWith("/assets/", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        }
+        return Task.CompletedTask;
+    });
+    await next();
+});
 app.UseStaticFiles();
 if (app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
