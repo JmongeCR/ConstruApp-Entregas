@@ -1,16 +1,14 @@
 /**
  * ConstruApp Field — Service Worker
- * Estrategia: Cache-first para assets estáticos, Network-first para API.
+ * Estrategia: Network-first para navegación, Cache-first para assets versionados.
  * Permite uso offline básico del Field App.
  */
 
-const CACHE_NAME     = 'construapp-field-v3';
+const CACHE_NAME     = 'construapp-field-v4';
 const API_PREFIX     = '/api/';
 
 // Assets críticos para el funcionamiento offline del Field App
 const PRECACHE_URLS = [
-  '/',
-  '/campo',
   '/index.html',
 ];
 
@@ -45,7 +43,22 @@ self.addEventListener('fetch', (event) => {
     return; // dejar pasar sin interceptar
   }
 
-  // Assets estáticos → Cache-first con fallback a red
+  // Las rutas SPA siempre consultan la red primero. Esto evita que un
+  // index.html de un despliegue anterior apunte a bundles que ya no existen.
+  if (event.request.mode === 'navigate' || event.request.destination === 'document') {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-store' }).then(response => {
+        if (response.ok) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put('/index.html', clone));
+        }
+        return response;
+      }).catch(() => caches.match('/index.html'))
+    );
+    return;
+  }
+
+  // Assets con hash → Cache-first con fallback a red.
   event.respondWith(
     caches.match(event.request).then(cached => {
       if (cached) return cached;
