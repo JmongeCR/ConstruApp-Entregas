@@ -95,6 +95,7 @@ builder.Services.AddScoped<IAuditoriaService, AuditoriaService>();
 builder.Services.AddScoped<AccesoProyectoService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<Sprint4Service>();
+builder.Services.AddScoped<OnvoCheckoutReconciler>();
 builder.Services.AddSingleton<IProveedorCustodia, CustodiaPendienteOnvo>();
 builder.Services.AddScoped<ConstruApp.API.Controllers.Sprint4ExceptionFilter>();
 builder.Services.AddHostedService<Sprint4Worker>();

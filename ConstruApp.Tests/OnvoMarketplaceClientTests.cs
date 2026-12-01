@@ -41,6 +41,28 @@ public sealed class OnvoMarketplaceClientTests
         Assert.Contains("live", client.MotivoNoDisponible, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task CrearCheckoutEnrutaACuentaConectadaYVinculaFactura()
+    {
+        string? cuerpo = null;
+        var client = Crear(new Handler(async request =>
+        {
+            Assert.Equal("/v1/checkout/sessions/one-time-link", request.RequestUri!.AbsolutePath);
+            cuerpo = await request.Content!.ReadAsStringAsync();
+            return Json(HttpStatusCode.Created,
+                """{"id":"checkout_1","url":"https://checkout.onvopay.com/pay/checkout_1","mode":"test"}""");
+        }));
+
+        var checkout = await client.CrearCheckout("acct_1", 42, "FAC-42", "Avance de obra", 1000m,
+            "https://construapp.test/facturacion/42?onvo=success",
+            "https://construapp.test/facturacion/42?onvo=cancel", default);
+
+        Assert.Equal("checkout_1", checkout.Id);
+        Assert.Contains("\"onBehalfOf\":\"acct_1\"", cuerpo);
+        Assert.Contains("\"unitAmount\":100000", cuerpo);
+        Assert.Contains("\"facturaId\":\"42\"", cuerpo);
+    }
+
     private static OnvoMarketplaceClient Crear(HttpMessageHandler handler,
         string secret = "onvo_test_secret_key_prueba")
     {
