@@ -302,7 +302,7 @@ function CotizacionesIAWidget() {
 
   useEffect(() => {
     cotizacionIAApi.dashboard(5)
-      .then(r => setItems(r.data))
+      .then(r => setItems(Array.isArray(r.data) ? r.data : []))
       .catch(() => setItems([]))
       .finally(() => setLoading(false));
   }, []);
@@ -460,7 +460,7 @@ function DashboardCliente({ usuario }) {
 
   useEffect(() => {
     proyectosApi.getMios()
-      .then(r => setProyectos(r.data ?? []))
+      .then(r => setProyectos(Array.isArray(r.data) ? r.data : []))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -740,8 +740,8 @@ function DashboardConstructor({ usuario }) {
 
   useEffect(() => {
     Promise.all([
-      propuestasApi.getMias().then(r => setPropuestas(r.data ?? [])).catch(() => {}),
-      facturasApi.getMias().then(r => setFacturas(r.data ?? [])).catch(() => {}),
+      propuestasApi.getMias().then(r => setPropuestas(Array.isArray(r.data) ? r.data : [])).catch(() => {}),
+      facturasApi.getMias().then(r => setFacturas(Array.isArray(r.data) ? r.data : [])).catch(() => {}),
       constructorApi.dashboard().then(r => setDashData(r.data)).catch(() => {}),
     ]).finally(() => setLoading(false));
   }, []);
@@ -1142,7 +1142,7 @@ function DashboardAdmin() {
       .finally(() => setLoadingStats(false));
 
     adminApi.getSolicitudes()
-      .then(r => setSolicitudes(r.data ?? []))
+      .then(r => setSolicitudes(Array.isArray(r.data) ? r.data : []))
       .catch(() => setSolicitudes([]))
       .finally(() => setLoadingSol(false));
   };
