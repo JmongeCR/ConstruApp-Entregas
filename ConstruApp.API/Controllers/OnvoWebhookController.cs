@@ -15,6 +15,8 @@ public sealed class OnvoWebhookController(
     TimeProvider clock,
     ILogger<OnvoWebhookController> logger) : ControllerBase
 {
+    private const int MaxWebhookBytes = 1_048_576;
+
     [HttpPost]
     [AllowAnonymous]
     public async Task<IActionResult> Recibir(CancellationToken ct)
@@ -23,8 +25,19 @@ public sealed class OnvoWebhookController(
         if (string.IsNullOrWhiteSpace(secret))
             return StatusCode(503, new { message = "El receptor de webhooks ONVO no está configurado." });
 
-        using var reader = new StreamReader(Request.Body, Encoding.UTF8, false, leaveOpen: true);
-        var rawBody = await reader.ReadToEndAsync(ct);
+        string rawBody;
+        try
+        {
+            rawBody = await LeerCuerpoLimitado(ct);
+        }
+        catch (InvalidDataException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return StatusCode(408, new { message = "El cuerpo del webhook no llegó completo." });
+        }
         var signature = Request.Headers["X-Onvo-Signature"].ToString();
         if (!OnvoWebhookVerifier.Verificar(rawBody, signature, secret, clock.GetUtcNow()))
             return BadRequest(new { message = "Firma ONVO inválida." });
@@ -62,5 +75,31 @@ public sealed class OnvoWebhookController(
             return StatusCode(ex.Status == System.Net.HttpStatusCode.ServiceUnavailable ? 503 : 502,
                 new { message = "No fue posible verificar el Checkout con ONVO." });
         }
+    }
+
+    private async Task<string> LeerCuerpoLimitado(CancellationToken requestAborted)
+    {
+        if (Request.ContentLength is > MaxWebhookBytes)
+            throw new InvalidDataException("El evento ONVO supera el tamaño permitido.");
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(requestAborted);
+        timeout.CancelAfter(TimeSpan.FromSeconds(3));
+        await using var buffer = new MemoryStream(
+            Request.ContentLength is > 0 ? checked((int)Request.ContentLength.Value) : 0);
+
+        var chunk = new byte[16 * 1024];
+        while (true)
+        {
+            var read = await Request.Body.ReadAsync(chunk.AsMemory(), timeout.Token);
+            if (read == 0) break;
+            if (buffer.Length + read > MaxWebhookBytes)
+                throw new InvalidDataException("El evento ONVO supera el tamaño permitido.");
+            await buffer.WriteAsync(chunk.AsMemory(0, read), timeout.Token);
+            if (Request.ContentLength is not null && buffer.Length >= Request.ContentLength.Value) break;
+        }
+
+        if (Request.ContentLength is not null && buffer.Length != Request.ContentLength.Value)
+            throw new InvalidDataException("El cuerpo del webhook llegó incompleto.");
+        return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, checked((int)buffer.Length));
     }
 }
